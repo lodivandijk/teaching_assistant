@@ -1,0 +1,134 @@
+# Decisions Log — Year 4 Teacher Assistant
+
+*Dated entries, one per real decision. Captures the "why," not just the "what" — the spec files hold current-state truth, this holds the reasoning so you're not re-litigating settled questions after a gap.*
+
+---
+
+### 2026-08-01 — Overall project workflow
+
+**Decision:** Concept and spec work happens in a dedicated Cowork project (this one). Once `product-spec.md` is settled, hand off to a single Claude Code session to produce `technical-spec.md` and scaffold the repo. Once the codebase has real, independent module boundaries, use Claude Code's (experimental) agent teams feature to build modules in parallel.
+
+**Rationale:** Agent teammates don't inherit the lead session's conversation history — they only auto-load `CLAUDE.md`, MCP servers, and skills, plus whatever's in their spawn prompt. That means the planning conversation itself never transfers automatically, no matter where it happens. The spec files are what actually carry context across every handoff, so they need to be written as self-contained documents, not references back to "the conversation we had." Parallel agent tooling (agent teams) only pays off once there's independent, non-overlapping work to divide — using it before the architecture is settled would just add coordination overhead with nothing to parallelize.
+
+---
+
+### 2026-08-01 — v1 scope: teacher-only, marking and cross-school review deferred to v2
+
+**Decision:** v1 serves Jen only, with no student-facing features at all. Photo-based marking support and Jen's cross-school (head-of-history) plan review duty are both deferred to v2.
+
+**Rationale:** Marking introduces the largest privacy surface (photos of identifiable student work) and cross-school review is a distinct workflow with its own scope. Deferring both keeps v1 focused on the most acute, immediate pain point — Jen's own planning overhead — without taking on their added complexity up front.
+
+---
+
+### 2026-08-01 — Standing privacy principle: no child personal data ever reaches an LLM prompt
+
+**Decision:** Confirmed jurisdiction is the UK (UK GDPR applies to any student personal data stored; the ICO's Age Appropriate Design Code does not apply, since the app is strictly teacher-facing with no student use in v1). Adopted as a standing design principle, not just a v1 rule: no student-identifying data (names, images, work samples) is ever sent to an AI/LLM API. Differentiation is expressed via abstract tiers (high/medium/low) with need-based descriptors, never tied to a named student in any AI-facing content. This principle is expected to carry into v2's marking feature via anonymisation/pseudonymisation.
+
+**Rationale:** Settling this now avoids having to re-architect later if student data quietly creeps in through a seemingly-innocent feature like differentiation notes. Keeping all AI calls free of child personal data also keeps v1 outside the AADC's scope entirely, rather than needing to argue the point later.
+
+---
+
+### 2026-08-01 — Interaction model: single conversational interface, chat + viewer layout
+
+**Decision:** One chat interface handles brainstorming, structured lesson planning, and timetable/calendar management — there is no separate brainstorming tool or manual scheduling UI; all of it happens through the same conversation (e.g. both "let's plan a rainforest term" and "I have two 1-hour lessons at 9:15 and 10:15..." go through chat). The app layout is two-pane: chat on one side, a rendering/viewer pane on the other that toggles between a browsable lesson list, lesson plan text, the teaching deck, and the calendar. The same viewer pane surfaces the pre-lesson review (1–2 days ahead of a scheduled lesson), scoped to that single lesson.
+
+**Rationale:** Jen's actual planning process is conversational and blends brainstorming, structured output, and scheduling in the same train of thought — separate tools/forms for each would fight how she naturally works through a term's planning rather than support it.
+
+---
+
+### 2026-08-01 — Deployment: self-hosted home server, offline-first, private network access
+
+**Decision:** The app runs on a home server rather than a third-party cloud service, reachable from any of Jen's devices via a private network (Tailscale-style mesh) rather than public internet exposure. The client is offline-first — it caches data locally and syncs with the home server whenever a connection is available. The server requires real backups.
+
+**Rationale:** Keeps Jen's planning data under direct control instead of a vendor's infrastructure, and sidesteps the hardening work a publicly-exposed home service would need. Offline mode matters because a school-network restriction or home-server/internet outage shouldn't stop Jen from planning or checking tomorrow's lesson. Backups matter because the home server becomes the sole authoritative copy of a growing, multi-year body of professional work — client-side caching alone doesn't protect against server hardware failure.
+
+---
+
+### 2026-08-01 — Feature set: curriculum coverage, cross-subject linking, resource library, year-over-year reuse
+
+**Decision:** v1 includes a rolling National Curriculum coverage view (per subject, across the year); cross-subject linking surfaced proactively during planning conversations (e.g. flagging that a geography lesson and a science lesson share a term theme); a reusable asset library (texts, worksheets, links) that builds up as lessons are planned and is expected to be substantially complete by the end of year one; and year-over-year reuse, where a completed year's plan becomes the next year's default starting point instead of a cold start, with revisiting/updating existing plans treated as a first-class action throughout. Differentiation is expressed in three tiers — high / medium / low — replacing the earlier "SEN support + more-able" framing. English lessons additionally ground planning conversations in the actual prescribed text (with a copyright open question — see `product-spec.md` §6/§8 — around how much of a text can reasonably go to an LLM API).
+
+**Rationale:** These emerged from walking through a concrete planning scenario (a rainforest term across geography and science) rather than a feature wishlist — each addresses a specific moment in that walkthrough: content repeating year to year, cross-curricular themes going unnoticed, resources getting lost inside a single conversation, and plans needing revision after a first draft.
+
+---
+
+### 2026-08-01 — Core data concept: topic / learning objective / lesson, and mid-week deviation handling
+
+**Decision:** Adopted a formal concept model: a **topic** (e.g. "rainforests") comprises multiple **learning objectives**, each tagged to a subject; **lessons** are scheduled slots that deliver against one or more objectives (many-to-many — a lesson can cover several objectives, and a topic can span multiple subjects). When a lesson is cancelled, moved, or doesn't finish covering what it planned to, Jen discusses it through the same chat interface and the assistant proposes options grounded in this objective graph — push the outstanding objective to a specific later lesson, split it across two, or free up time by reassigning/cancelling a different lesson — with Jen always making the final call.
+
+**Rationale:** Without a formal topic/objective/lesson model, "curriculum coverage" would just be a vague impression and "handling a cancelled lesson" would be an unstructured conversation with no way to guarantee objectives actually get covered by term end. Modelling it explicitly turns both into the same mechanism: re-satisfying a specific objective against remaining capacity in the term.
+
+---
+
+### 2026-08-01 — Class trips: optional link to learning objectives, detail level deferred
+
+**Decision:** Introduced **trips** as a scheduled event type outside normal lessons (e.g. Kent Life for a Roman reenactment, Canterbury Cathedral for Thomas Becket), planned and discussed through the same chat interface, including brainstorming trip activities. A trip may optionally be linked to a topic's learning objectives and count toward covering them, the same way a lesson does — but this link is not mandatory, since some trips are enrichment without a formal curriculum tie. How detailed the trip record needs to be (logistics, cost, risk assessment, parental consent, beyond just activity planning) is explicitly deferred until v1's core planning features are up and running, rather than decided now.
+
+**Rationale:** Jen is particularly good at organising class trips and would eventually like them fully planned end-to-end, but committing to that scope now — before any of the core planning loop exists — risks over-building a secondary feature before the primary one is proven. Making the objective link optional (rather than required) also avoids forcing every trip into the curriculum-coverage model when not every trip has a formal curriculum purpose.
+
+---
+
+### 2026-08-01 — North star: maximise the teacher's time with students; reporting named as next-phase
+
+**Decision:** Adopted an explicit north star for the whole project, placed at the top of `product-spec.md`: the app exists to help the teacher maximise her time with her students, and every feature (present and future) is judged against whether it actually frees up that time. Also named **reporting** (e.g. parent/school progress reports) as a next-phase direction alongside marking, beyond v1/v2 planning and scheduling — not yet scoped, but expected to inherit the same no-child-data-to-LLM-without-anonymisation constraint already established for marking.
+
+**Rationale:** With the amount of feature surface already generated in this conversation (and more likely to come), there needed to be an explicit filter for future scope decisions rather than relying on each feature seeming individually reasonable. "Does this give Jen more time with students" is that filter. Naming reporting now (even unscoped) keeps the full intended arc — planning/scheduling now, marking and reporting later — visible in the spec rather than only the next step.
+
+---
+
+### 2026-08-01 — Framing: this is an agent with tools and memory, not an app with AI added on
+
+**Decision:** Reframed the system's architecture at the concept level: despite "app" language throughout the spec, it's best understood as an agent with tools (calendar, deck generation, email sending, curriculum tracking, the resource library) and persistent memory (topics, objectives, lessons, events, differentiation content), with a thin chat-plus-viewer interface wrapped around it — not a conventional feature-rich app with a chatbot bolted on. This framing note was added to `product-spec.md` §3 to guide the technical-spec session's architectural approach.
+
+**Rationale:** Nearly every capability discussed (planning, scheduling, differentiation, replanning, event handling) is something the agent *does* on Jen's behalf through conversation, rather than something Jen operates through a conventional UI. Naming this explicitly now avoids the technical-spec session defaulting to a database-and-screens scaffold when what's actually needed is an agent architecture (tools + durable state + an orchestrating conversation loop).
+
+---
+
+### 2026-08-01 — Confirmed handoff point: technical spec happens in Claude Code, not this Cowork project
+
+**Decision:** With v1's concept work complete, confirmed (per the original workflow decision above) that the technical spec conversation happens in a Claude Code session, not here. `product-spec.md`'s status line was updated to reflect it's ready for handoff, with the open questions in §8 expected to be resolved during that session's plan-mode conversation.
+
+**Rationale:** This project's own instructions and README establish spec/concept work here and technical/architecture work in Claude Code, specifically because Claude Code's plan mode is only useful once there's a real product decision to ground it against — which v1's concept now provides.
+
+---
+
+### 2026-08-01 — v1 scope: offline mode and prescribed-text grounding deferred to v2
+
+**Decision:** Confirmed, on review of the completed `technical-spec.md`, that offline mode and prescribed-text grounding — both previously listed as v1 "Yes" features in `product-spec.md` — are deferred to v2. `product-spec.md` updated: both moved into Non-goals, their Goals-section bullets removed, their feature-table rows changed to "No — v2", and the prescribed-text copyright open question (formerly §8) is now scoped to v2 rather than blocking v1. `technical-spec.md` updated to explicitly name prescribed-text grounding as out of scope for v1 alongside its existing offline-mode deferral (§6), so both documents now agree.
+
+**Rationale:** Both had already been discussed and decided against for v1; this review surfaced that `product-spec.md` hadn't been updated to reflect that decision, and `technical-spec.md`'s offline deferral wasn't reconciled against the product spec's feature table. Keeping v1 scoped to the core planning loop (topics/objectives/lessons/timetable/coverage) avoids the added complexity of an offline sync layer and source-text ingestion/copyright handling before the core build is proven. Both remain named intentions for v2.
+
+---
+
+### 2026-08-01 — Post-v1 workflow: feature-by-feature rollout tracked in a new backlog file
+
+**Decision:** Once v1 is up and running, features get added incrementally rather than in a big v2 batch. Created `docs/feature-backlog.md` to hold known deferred features (offline mode, prescribed-text grounding, marking, reporting, cross-school review, fuller event/trip detail, calendar sync) plus a dated intake section for feedback Jen gives once she's actually using the agent day to day. This project (Cowork) remains where that feedback gets discussed and folded into the plan — Jen's real-world usage notes land here first, get triaged into the backlog or directly into `product-spec.md`, and any resulting scope decision still gets a dated `decisions-log.md` entry as usual.
+
+**Rationale:** With v1 building, the natural next flow is "ship the core loop, then layer features on top as Jen's actual usage surfaces what she needs" rather than pre-specifying all of v2 now. A dedicated backlog file keeps that list somewhere durable instead of scattered across conversation turns, and gives Jen's feedback a clear landing spot and a clear path from raw note to scoped decision.
+
+---
+
+### 2026-08-01 — Technical spec finalized and repo scaffolded
+
+**Decision:** `docs/technical-spec.md` written in full (architecture, module boundaries, data model, tech stack, tool surface, deployment, notes for agent teams), and the repo initialized (`git init`) with an initial scaffold: `backend/` (Spring Boot, Gradle, Java 21) with the `core` JPA entities written out in full and `timetable`/`curriculum`/`assets`/`events`/`agent`/`delivery` present as empty packages with `package-info.java` describing each module's scope, and `client/` still to follow. Two implementation choices made during scaffolding, beyond what was settled in the design conversation:
+
+- **Gradle over Maven**, at Jen's preference — build tool has no bearing on any earlier architectural decision.
+- **Raw Anthropic Java SDK, not Spring AI**, for the `agent` module. This project is Claude-only, so Spring AI's provider-portability benefit doesn't apply, and the raw SDK avoids abstraction lag on Claude-specific features (adaptive thinking, effort, `BetaToolRunner`) that a cross-provider wrapper is slower to expose.
+
+**Rationale:** The design conversation (data model, architecture, tool surface, module boundaries) was thorough enough to write directly into a self-contained spec without further discussion. Scaffolding the `core` entities immediately, rather than leaving them as prose in the spec, gives Tier 2 teammates a compiling contract to build against rather than a document to reinterpret.
+
+---
+
+### 2026-08-01 — Anthropic API key handled outside version control
+
+**Decision:** Jen's live Anthropic API key was pasted directly into the planning conversation. It was written only to a root-level `.env` file (gitignored from the first commit — `.gitignore` was created before any `git add`), never into `application.yml` or any tracked file, and never echoed back in full afterward. A `.env.example` documents the required variables without real values.
+
+**Rationale:** Standard practice — secrets never enter version control, even a private self-hosted repo. Flagged to Jen that pasting a key into a chat interface should be treated as at least mild exposure regardless of what's done with it afterward; regenerating it in the Anthropic Console is cheap if she wants to be strict about it.
+
+---
+
+### 2026-08-01 — Viewer pane navigation: topic-first Lessons, deck folded into Plan
+
+**Decision:** Reworked the viewer pane from four flat views (Lessons, Plan, Deck, Calendar) down to three (Lessons, Plan, Calendar). Lessons is now topic-first: a collapsible list of topics, each expanding to reveal its lessons; tapping a lesson opens it in Plan. Plan shows the differentiated plan text (tier switcher) with the teaching deck linked inline underneath — no separate Deck view. `product-spec.md` §3's Layout paragraph updated to match. Worked out and confirmed against an interactive mockup before writing it into the spec.
+
+**Rationale:** Jen's mental model is topic → lesson, not a flat lesson list, so the navigation should mirror that instead of making her scan every lesson regardless of topic. The deck only ever gets opened in the context of the plan it belongs to — nobody browses decks independently of their lesson — so a standalone Deck view was an extra tap with no matching use case; folding it into Plan removes that step.

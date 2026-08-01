@@ -1,0 +1,41 @@
+# See docs/technical-spec.md §6. Two containers on the home server, reached
+# only via Tailscale — no reverse proxy, no TLS termination, no public
+# ports beyond what the host's Tailscale interface exposes to the tailnet.
+#
+# Reads ANTHROPIC_API_KEY and the DB_* vars from a .env file at the project
+# root (gitignored — see .env.example for the required keys).
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${DB_NAME:-teaching_assistant}
+      POSTGRES_USER: ${DB_USER:-teaching_assistant}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    # Intentionally not published to the host — only the app container
+    # needs to reach it, over the internal compose network.
+
+  app:
+    build:
+      context: ./backend
+    restart: unless-stopped
+    depends_on:
+      - postgres
+    environment:
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: ${DB_NAME:-teaching_assistant}
+      DB_USER: ${DB_USER:-teaching_assistant}
+      DB_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:?set ANTHROPIC_API_KEY in .env}
+    ports:
+      # Bound to the host so Tailscale can route to it — this is not a
+      # public exposure, since the host itself is only reachable over the
+      # tailnet (see docs/technical-spec.md §6).
+      - "8080:8080"
+
+volumes:
+  postgres-data:

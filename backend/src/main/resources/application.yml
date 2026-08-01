@@ -1,0 +1,25 @@
+spring:
+  application:
+    name: teaching-assistant-backend
+
+  datasource:
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:teaching_assistant}
+    username: ${DB_USER:teaching_assistant}
+    password: ${DB_PASSWORD:changeme}
+
+  jpa:
+    hibernate:
+      # `validate` once a real migration tool (e.g. Flyway) owns the schema.
+      # `update` is fine for this early scaffold stage only.
+      ddl-auto: update
+    open-in-view: false
+
+server:
+  port: ${SERVER_PORT:8080}
+
+# Read by the agent module (com.teachingassistant.agent) when calling the
+# Anthropic Java SDK directly. Never commit a real key — set this via
+# environment variable in the Docker Compose file / host environment.
+anthropic:
+  api-key: ${ANTHROPIC_API_KEY:}
+  model: claude-sonnet-5

@@ -1,0 +1,23 @@
+# Secrets — never commit
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Backend (Gradle / Java)
+backend/.gradle/
+backend/build/
+backend/out/
+*.class
+*.iml
+.idea/
+
+# Client (Node)
+client/node_modules/
+client/dist/
+client/build/
+client/.vite/
+
+# OS
+.DS_Store

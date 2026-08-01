@@ -1,0 +1,5 @@
+This project is for concept and spec work only. Do not write implementation
+code here — produce or update the markdown files in docs/ instead
+(product-spec.md, technical-spec.md, decisions-log.md). At the end of any
+session where a real decision was made, append a dated entry to
+docs/decisions-log.md before finishing.

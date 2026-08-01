@@ -1,0 +1,66 @@
+:root {
+	color-scheme: light dark;
+}
+
+body {
+	margin: 0;
+	font-family: system-ui, sans-serif;
+}
+
+.app-shell {
+	display: flex;
+	flex-direction: column;
+	height: 100vh;
+}
+
+.pane-toggle {
+	display: none;
+	gap: 0.5rem;
+	padding: 0.5rem;
+	border-bottom: 1px solid #ccc;
+}
+
+.pane-toggle button {
+	flex: 1;
+	padding: 0.5rem;
+}
+
+.panes {
+	flex: 1;
+	display: flex;
+	overflow: hidden;
+}
+
+.pane {
+	flex: 1;
+	overflow: auto;
+	padding: 1rem;
+}
+
+.pane-chat {
+	border-right: 1px solid #ccc;
+}
+
+/* Narrow screens (iPhone, iPad portrait): tab toggle, one pane at a time.
+   See docs/technical-spec.md §1. */
+@media (max-width: 768px) {
+	.pane-toggle {
+		display: flex;
+	}
+
+	.panes {
+		flex-direction: column;
+	}
+
+	.pane {
+		display: none;
+	}
+
+	.pane[data-active="true"] {
+		display: block;
+	}
+
+	.pane-chat {
+		border-right: none;
+	}
+}
