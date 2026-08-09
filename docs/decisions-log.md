@@ -190,3 +190,27 @@ Three implementation choices made along the way, beyond what was already settled
 **Remaining, explicitly not done this pass** (per `prototype-checklist.md`'s now-updated Phase 0/3/4): a real migration tool (Flyway — still `ddl-auto: update`); `client/Dockerfile` and wiring it into `docker-compose.yml`; automated test coverage (verification so far is the manual smoke tests above, not a test suite).
 
 **Rationale:** `prototype-checklist.md` turned out to define "prototype" more broadly than assumed at the start of this pass (it explicitly wants timetable setup and a calendar render, not just the topic/lesson planning loop) — discovered partway through by checking `git status` against unfamiliar files, not assumed from memory. Closing those gaps rather than stopping at the narrower scope keeps this session's output matching the checklist that was actually written to guide it, and the `get_current_academic_year` gap is exactly the kind of thing a real smoke test against the live API surfaces that reasoning about the tool list in the abstract wouldn't have caught.
+
+---
+
+### 2026-08-09 — Added Anthropic's web search tool to the agent, capped at 5 searches/turn
+
+**Decision:** Added `web_search` (`web_search_20250305`) to the agent's tool surface, per `technical-spec.md` §5's new "Research" group. Prompted by Lodi wanting the app itself able to look things up (starting with National Curriculum content for `CurriculumStatement`), after clarifying that no networking/Tailscale change was needed — this is an Anthropic-hosted server tool, executed on Anthropic's infrastructure, not something requiring the container to reach arbitrary websites. `max_uses` capped at 5 per turn. `technical-spec.md` §4 also corrected in passing: its "Claude integration" row still said `BetaToolRunner`, which was already stale against the actual manual tool-use loop built and logged on 2026-08-09 above — fixed to match.
+
+**Rationale:** 5 searches/turn keeps a single conversational turn's cost bounded (billed per search, $10/1,000, on top of token cost) without being so tight it can't complete a multi-source lookup like compiling several National Curriculum statements in one go — consistent with the cost-conscious framing already applied to the Sonnet 5 default. Flagged, not yet solved: the manual tool loop's `ConversationStore` must round-trip `encrypted_content`/`encrypted_index` on `server_tool_use`/`web_search_tool_result` blocks unchanged for multi-turn conversations to keep working, the same class of constraint already handled for `ThinkingBlock`s — worth explicit test coverage when this is actually implemented, not just assumed to work.
+
+---
+
+### 2026-08-09 — Calendar visual style: colour-coded by subject category
+
+**Decision:** Confirmed the standard visual base for the weekly calendar render: times down the left, days (Mon–Fri) across the top, matching Jen's actual timetable — and each cell colour-coded by category (core subjects, Topic, specials, routine/admin), with a small legend, rather than a plain uncoloured grid. Chosen from two mockups worked through in this Cowork project (a minimal uncoloured grid vs. the colour-coded version) — the colour-coded one ("Style B") was picked. `product-spec.md` §3 and `technical-spec.md` §5 (`render_week_calendar`) both updated to describe this as the standard look, carried through unchanged from the prototype's live HTML render into the eventual cached-image version (`get_week_calendar_image`).
+
+**Rationale:** A plain grid makes the shape of a day (how much is core teaching vs. routine vs. topic vs. specials) hard to read at a glance; colour-coding by category makes that scannable without adding any new interaction — still a flat, non-interactive render, just a better default look for it.
+
+---
+
+### 2026-08-09 — `render_week_calendar` rebuilt as a colour-coded HTML grid
+
+**Decision:** Reconciled `TimetableService.renderWeekCalendarMarkdown` against the two spec updates above, made in the other session after the prototype's first pass (which had shipped a flat chronological list — date/time/subject/status, one row per slot — not the grid the spec described). Now: one row per distinct time band across the week's `Slot`s, one column per weekday (Mon–Fri), each cell background-coloured by category (`SlotType` mapped to Core/Topic/Specials/Routine via a fixed `Map`) with a legend below the table. Raw HTML, not a markdown table — GFM tables can't carry per-cell styling, and `marked` (client-side) passes raw HTML through untouched. Verified against real generated `Slot` data via the chat endpoint: correct grid shape, correct category colours, legend renders.
+
+**Rationale:** The method name (`...Markdown`) is now a slight misnomer — it emits an HTML fragment, not pure markdown — but left unchanged rather than renamed, since callers (the tool dispatcher) only care about the string it returns, and renaming purely for label accuracy isn't worth the churn right now.

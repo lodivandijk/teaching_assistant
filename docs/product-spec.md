@@ -73,6 +73,8 @@ Note Tuesday and Friday afternoons are "Topic" slots — the subject-agnostic le
 
 **Calendar as a rendered image:** the calendar is not an interactive grid Jen browses — it's a cached image per week (times down the side, days across, matching her actual timetable), regenerated only when a slot or event for that week actually changes, and served on request ("show me this week's calendar"). This keeps the calendar's look consistent and cheap to produce, at the cost of not being tappable itself — drilling into a specific day or event still happens by asking in chat, same as everything else.
 
+**Visual style (confirmed against mockups 2026-08-09):** each cell is colour-coded by category — core subjects (Maths, English, Science), Topic slots, specials (PE, French, RE, Computing, Art), and routine/admin slots (Registration, Worship, Whole Class Reading, Spelling, Break, Lunchtime, Accelerated Reader) — with a small legend, rather than a plain uncoloured grid. This is the standard base look for every week's calendar render, both the prototype's live HTML version and the eventual cached-image version.
+
 **Pre-lesson review & delivery:** 1–2 days before a scheduled lesson, the app surfaces a summary and the deck in the viewer pane. From that review, Jen sends the deck to her work email on demand (no scheduled/automatic sending in v1).
 
 ## 4. Feature scope

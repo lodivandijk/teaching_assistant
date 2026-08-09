@@ -365,7 +365,7 @@ because there's no table that holds any.
 |---|---|---|
 | Backend | Java 21 + Spring Boot | Matches existing team expertise directly; no technical reason to introduce a second language for a single-developer project |
 | Persistence | Postgres via Spring Data JPA | Mature, well-supported pairing with Spring; simple backup story (`pg_dump`); room to grow across multiple years of data |
-| Claude integration | Anthropic Java SDK, direct (not Spring AI) | This project is Claude-only — Spring AI's main benefit (provider portability) doesn't apply, and the raw SDK avoids lag on Claude-specific features (adaptive thinking, effort, `BetaToolRunner`) that a cross-provider abstraction is slower to expose |
+| Claude integration | Anthropic Java SDK, direct (not Spring AI) | This project is Claude-only — Spring AI's main benefit (provider portability) doesn't apply, and the raw SDK avoids lag on Claude-specific features that a cross-provider abstraction is slower to expose. Tool dispatch is a hand-written loop, not `BetaToolRunner` — the runner instantiates tools via reflection/Jackson per call, which doesn't fit tools needing injected Spring-managed services (see decisions-log, 2026-08-09) |
 | Default model | Claude Sonnet 5 | Meaningfully cheaper than Opus 5 while still strong on conversational tool-use; cost-conscious default for a personally-funded project. Opus 5 remains available per-operation for anything that needs it |
 | Client | React SPA, built as a PWA | One codebase for iPad, iPhone, and the occasional Windows laptop; installable to the home screen; offline caching via service worker + IndexedDB |
 | Deployment | Docker Compose (app + Postgres) | Simple, reproducible, easy to redeploy on a home server |
@@ -374,8 +374,10 @@ because there's no table that holds any.
 
 ## 5. Tool surface
 
-Tools are Java methods over the Tier 2 domain services, exposed to Claude via
-`BetaToolRunner`. Grouped by function:
+Most tools are Java methods over the Tier 2 domain services, dispatched to
+Claude via a hand-written tool-use loop (`agent`'s `AgentChatService`/
+`ToolDispatcher`, not `BetaToolRunner` — see §4). One exception is noted
+below. Grouped by function:
 
 **Planning**
 - `create_topic`, `update_topic` — title, date range
@@ -424,12 +426,29 @@ there is no separate browsing/REST path)*
   an HTML document straight from that week's `Slot`/`Event` rows, the same
   way `render_topic_detail` renders from `Topic`/`Lesson` — no caching, no
   image, nothing to mark stale. Cheap enough to recompute live every time
-  at this data size.
+  at this data size. Times down the left, days (Mon–Fri) across the top;
+  each cell colour-coded by category — core subjects, Topic, specials,
+  routine/admin — per the mockup confirmed 2026-08-09 (`decisions-log.md`).
+  This colour scheme is the standard base look, carried forward unchanged
+  into `get_week_calendar_image` once that's built.
 - `get_week_calendar_image` — **later, not needed for the prototype.** The
   cached-PNG version of the above, backed by `CalendarWeekRender` (§3).
   Only worth building once `render_week_calendar`'s HTML layout is settled
   from real use — swapping the tool's implementation without changing what
   it means to ask for "this week's calendar."
+
+**Research** *(the one exception noted above: an Anthropic-hosted server
+tool, not a Java method — Anthropic runs it and returns results in the same
+API response, so there's nothing for `ToolDispatcher` to dispatch)*
+- `web_search` (`web_search_20250305`) — `max_uses: 5` per turn, capped
+  deliberately: billed at $10 per 1,000 searches plus standard token cost,
+  on top of existing API spend, same cost-conscious framing as the Sonnet 5
+  default (§4). First concrete use case: looking up National Curriculum
+  content to seed `CurriculumStatement` — general-purpose beyond that.
+  Response blocks (`server_tool_use`, `web_search_tool_result`) must be
+  stored in `ConversationStore`'s history exactly as received, including
+  each result's `encrypted_content` and each citation's `encrypted_index`
+  — the API rejects the next turn if either is missing or modified.
 
 **Events**
 - `create_event` — auto-cancels overlapping slots
