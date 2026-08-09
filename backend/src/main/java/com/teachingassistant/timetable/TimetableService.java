@@ -8,6 +8,7 @@ import com.teachingassistant.core.Slot;
 import com.teachingassistant.core.SlotRepository;
 import com.teachingassistant.core.SlotStatus;
 import com.teachingassistant.core.SlotType;
+import com.teachingassistant.core.SubjectCategory;
 import com.teachingassistant.core.TemplateSlot;
 import com.teachingassistant.core.TimetableTemplate;
 import com.teachingassistant.core.TimetableTemplateRepository;
@@ -112,39 +113,6 @@ public class TimetableService {
 
 	private record TimeBand(LocalTime start, LocalTime end) {}
 
-	private enum Category {
-		CORE("Core", "#cfe2ff"),
-		TOPIC("Topic", "#e5d4fb"),
-		SPECIALS("Specials", "#d1f7dd"),
-		ROUTINE("Routine / admin", "#e9ecef");
-
-		final String label;
-		final String color;
-
-		Category(String label, String color) {
-			this.label = label;
-			this.color = color;
-		}
-	}
-
-	private static final Map<SlotType, Category> CATEGORY_BY_SLOT_TYPE = Map.ofEntries(
-			Map.entry(SlotType.MATHS, Category.CORE),
-			Map.entry(SlotType.ENGLISH, Category.CORE),
-			Map.entry(SlotType.SCIENCE, Category.CORE),
-			Map.entry(SlotType.TOPIC, Category.TOPIC),
-			Map.entry(SlotType.PE, Category.SPECIALS),
-			Map.entry(SlotType.FRENCH, Category.SPECIALS),
-			Map.entry(SlotType.RE, Category.SPECIALS),
-			Map.entry(SlotType.COMPUTING, Category.SPECIALS),
-			Map.entry(SlotType.ART, Category.SPECIALS),
-			Map.entry(SlotType.REGISTRATION, Category.ROUTINE),
-			Map.entry(SlotType.WORSHIP, Category.ROUTINE),
-			Map.entry(SlotType.WHOLE_CLASS_READING, Category.ROUTINE),
-			Map.entry(SlotType.SPELLING, Category.ROUTINE),
-			Map.entry(SlotType.BREAK, Category.ROUTINE),
-			Map.entry(SlotType.LUNCHTIME, Category.ROUTINE),
-			Map.entry(SlotType.ACCELERATED_READER, Category.ROUTINE));
-
 	/**
 	 * Renders the week as a grid — times down the side, days across — matching
 	 * how Jen's actual timetable is laid out (product-spec.md §3), with cells
@@ -201,7 +169,7 @@ public class TimetableService {
 					html.append("<td style=\"border:1px solid #999;padding:4px 8px\"></td>");
 					continue;
 				}
-				Category category = CATEGORY_BY_SLOT_TYPE.getOrDefault(slot.getSlotType(), Category.ROUTINE);
+				SubjectCategory category = SubjectCategory.fromSlotType(slot.getSlotType());
 				html.append("<td style=\"border:1px solid #999;padding:4px 8px;background:")
 						.append(category.color)
 						.append(";color:#1a1a1a\">")
@@ -216,7 +184,7 @@ public class TimetableService {
 		html.append("</tbody>\n</table>\n");
 
 		html.append("<p><strong>Legend:</strong> ");
-		for (Category category : Category.values()) {
+		for (SubjectCategory category : SubjectCategory.values()) {
 			html.append("<span style=\"background:")
 					.append(category.color)
 					.append(";color:#1a1a1a;padding:2px 8px;margin-right:6px;border-radius:3px\">")

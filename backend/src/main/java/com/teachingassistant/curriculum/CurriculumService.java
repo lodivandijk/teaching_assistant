@@ -10,6 +10,7 @@ import com.teachingassistant.core.LessonObjectiveRepository;
 import com.teachingassistant.core.LessonRepository;
 import com.teachingassistant.core.ObjectiveStatus;
 import com.teachingassistant.core.Subject;
+import com.teachingassistant.core.SubjectCategory;
 import com.teachingassistant.core.SubjectRepository;
 import com.teachingassistant.core.Topic;
 import com.teachingassistant.core.TopicObjective;
@@ -187,7 +188,18 @@ public class CurriculumService {
 		return lessonObjectiveRepository.save(link);
 	}
 
-	// ---- Rendering (markdown documents for the viewer pane) --------------
+	// ---- Rendering (documents for the viewer pane) ------------------------
+	//
+	// Structural chrome (eyebrow/title/meta/summary, objective rows, tappable
+	// lists) is raw HTML with CSS classes the client styles (App.css) — see
+	// decisions-log.md 2026-08-09 "Chat + viewer shell visual style
+	// confirmed". Subject-chip and status-pill colours are inline, same
+	// pattern as the calendar (marked passes raw HTML through untouched).
+	// Free-text content Claude/Jen actually wrote (planContent, deckContent,
+	// topic notes) is emitted as plain markdown, NOT wrapped in a raw HTML
+	// tag, and always preceded by a blank line after the last HTML block —
+	// wrapping markdown-syntax content inside a raw HTML block would stop
+	// CommonMark from parsing it as markdown at all.
 
 	@Transactional(readOnly = true)
 	public String listTopicsMarkdown(UUID academicYearId) {
@@ -196,112 +208,144 @@ public class CurriculumService {
 				: topicRepository.findAllByOrderByStartDateAsc();
 
 		if (topics.isEmpty()) {
-			return "No topics planned yet. Use create_topic to start one.";
+			return "<p class=\"eyebrow\">Topics</p>\n\n*No topics planned yet. Use create_topic to start one.*\n";
 		}
 
-		StringBuilder md = new StringBuilder("# Topics\n\n");
+		StringBuilder html = new StringBuilder("<p class=\"eyebrow\">Topics</p>\n\n<ul class=\"tap-list\">\n");
 		for (Topic topic : topics) {
 			long delivered = topic.getObjectives().stream()
 					.filter(o -> o.getStatus() == ObjectiveStatus.DELIVERED)
 					.count();
 			int total = topic.getObjectives().size();
-			md.append("- **[")
-					.append(topic.getTitle())
-					.append("](app:topic:")
+			html.append("<li><a href=\"app:topic:")
 					.append(topic.getId())
-					.append(")** (")
+					.append("\">")
+					.append(topic.getTitle())
+					.append(" <span class=\"tap-list-meta\">")
 					.append(topic.getStartDate())
 					.append(" – ")
 					.append(topic.getEndDate())
-					.append(") — ")
+					.append(" · ")
 					.append(topic.getLessons().size())
-					.append(" lesson(s), ")
+					.append(" lesson(s) · ")
 					.append(delivered)
 					.append("/")
 					.append(total)
-					.append(" objectives delivered — id: `")
-					.append(topic.getId())
-					.append("`\n");
+					.append(" delivered</span><span class=\"chevron\">›</span></a></li>\n");
 		}
-		return md.toString();
+		html.append("</ul>\n");
+		return html.toString();
 	}
 
 	@Transactional(readOnly = true)
 	public String renderTopicDetailMarkdown(UUID topicId) {
 		Topic topic = getTopic(topicId);
 
-		StringBuilder md = new StringBuilder("# ").append(topic.getTitle()).append("\n\n");
-		md.append("*").append(topic.getStartDate()).append(" – ").append(topic.getEndDate()).append("*\n\n");
+		StringBuilder html = new StringBuilder("<p class=\"eyebrow\">Topic</p>\n\n");
+		html.append("<h1 class=\"doc-title\">").append(topic.getTitle()).append("</h1>\n\n");
+		html.append("<p class=\"doc-meta\">")
+				.append(topic.getStartDate())
+				.append(" – ")
+				.append(topic.getEndDate())
+				.append("</p>\n\n");
 		if (topic.getSummary() != null && !topic.getSummary().isBlank()) {
-			md.append(topic.getSummary()).append("\n\n");
+			html.append("<p class=\"doc-summary\">").append(topic.getSummary()).append("</p>\n\n");
 		}
 
-		md.append("## Objectives\n\n");
+		html.append("## Objectives\n\n");
 		if (topic.getObjectives().isEmpty()) {
-			md.append("*None yet.*\n\n");
+			html.append("*None yet.*\n\n");
 		} else {
 			for (TopicObjective to : topic.getObjectives()) {
-				md.append("- [")
-						.append(to.getStatus())
-						.append("] ")
+				String subjectName = to.getObjective().getSubject().getName();
+				html.append("<div class=\"objective-row\">")
+						.append(subjectChipHtml(subjectName))
+						.append("<span class=\"objective-text\">")
 						.append(to.getObjective().getDescription())
-						.append(" (")
-						.append(to.getObjective().getSubject().getName())
-						.append(") — id: `")
-						.append(to.getId())
-						.append("`\n");
+						.append("</span>")
+						.append(statusPillHtml(to.getStatus()))
+						.append("</div>\n");
 			}
-			md.append("\n");
+			html.append("\n");
 		}
 
-		md.append("## Lessons\n\n");
+		html.append("## Lessons\n\n");
 		if (topic.getLessons().isEmpty()) {
-			md.append("*None yet.*\n\n");
+			html.append("*None yet.*\n\n");
 		} else {
+			html.append("<ul class=\"tap-list\">\n");
 			for (Lesson lesson : topic.getLessons()) {
-				md.append("- **[")
-						.append(lesson.getTitle())
-						.append("](app:lesson:")
+				html.append("<li><a href=\"app:lesson:")
 						.append(lesson.getId())
-						.append(")** (")
+						.append("\">")
+						.append(lesson.getTitle())
+						.append(" <span class=\"tap-list-meta\">")
 						.append(lesson.getSubject())
-						.append(")\n");
+						.append("</span><span class=\"chevron\">›</span></a></li>\n");
 			}
-			md.append("\n");
+			html.append("</ul>\n\n");
 		}
 
 		if (topic.getNotes() != null && !topic.getNotes().isBlank()) {
-			md.append("## Notes\n\n").append(topic.getNotes()).append("\n");
+			html.append("## Notes\n\n").append(topic.getNotes()).append("\n");
 		}
 
-		return md.toString();
+		return html.toString();
 	}
 
 	@Transactional(readOnly = true)
 	public String renderLessonDetailMarkdown(UUID lessonId) {
 		Lesson lesson = getLesson(lessonId);
 
-		StringBuilder md = new StringBuilder("# ").append(lesson.getTitle()).append("\n\n");
-		md.append("*").append(lesson.getSubject()).append(" — part of topic [")
-				.append(lesson.getTopic().getTitle())
-				.append("](app:topic:")
+		StringBuilder html = new StringBuilder("<p class=\"eyebrow\">Lesson · ")
+				.append(lesson.getSubject())
+				.append("</p>\n\n");
+		html.append("<h1 class=\"doc-title\">").append(lesson.getTitle()).append("</h1>\n\n");
+		html.append("<p class=\"doc-meta\">part of topic <a href=\"app:topic:")
 				.append(lesson.getTopic().getId())
-				.append(")*\n\n");
+				.append("\">")
+				.append(lesson.getTopic().getTitle())
+				.append("</a></p>\n\n");
 		if (lesson.getDescription() != null && !lesson.getDescription().isBlank()) {
-			md.append(lesson.getDescription()).append("\n\n");
+			html.append("<p class=\"doc-summary\">").append(lesson.getDescription()).append("</p>\n\n");
 		}
 
-		md.append("## Plan\n\n");
-		md.append(lesson.getPlanContent() == null || lesson.getPlanContent().isBlank()
+		html.append("## Plan\n\n");
+		html.append(lesson.getPlanContent() == null || lesson.getPlanContent().isBlank()
 						? "*No plan written yet.*"
 						: lesson.getPlanContent())
 				.append("\n\n");
 
 		if (lesson.getDeckContent() != null && !lesson.getDeckContent().isBlank()) {
-			md.append("## Deck\n\n").append(lesson.getDeckContent()).append("\n");
+			html.append("## Deck\n\n").append(lesson.getDeckContent()).append("\n");
 		}
 
-		return md.toString();
+		return html.toString();
+	}
+
+	private String subjectChipHtml(String subjectName) {
+		SubjectCategory category = SubjectCategory.fromSubjectName(subjectName);
+		return "<span class=\"subject-chip\" style=\"background:" + category.color + ";color:#1a1a1a\">"
+				+ subjectName + "</span>";
+	}
+
+	private String statusPillHtml(ObjectiveStatus status) {
+		String background =
+				switch (status) {
+					case PENDING -> "#fde68a";
+					case DELIVERED -> "#bbf7d0";
+					case PARTIALLY_DELIVERED -> "#99f6e4";
+					case SKIPPED -> "#e5e7eb";
+				};
+		String textColor =
+				switch (status) {
+					case PENDING -> "#92400e";
+					case DELIVERED -> "#166534";
+					case PARTIALLY_DELIVERED -> "#115e59";
+					case SKIPPED -> "#4b5563";
+				};
+		return "<span class=\"status-pill\" style=\"background:" + background + ";color:" + textColor + "\">"
+				+ status + "</span>";
 	}
 
 	private static IllegalArgumentException notFound(String type, UUID id) {

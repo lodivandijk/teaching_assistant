@@ -209,8 +209,38 @@ Three implementation choices made along the way, beyond what was already settled
 
 ---
 
+### 2026-08-09 — Chat + viewer shell visual style confirmed
+
+**Decision:** Confirmed a polished visual style for the app shell, replacing the current bare/unstyled prototype layout, worked through as mockups in this Cowork project. Header bar with app name and a connection-status indicator, background a light purple/mauve tint (deeper purple fill in dark mode). Chat pane: Jen's messages as right-aligned bubbles, assistant replies as plain left-aligned flowing text in the serif "voice" font (no bubble), status line as a small muted italic line with a static dot, input as a rounded pill with a circular accent-filled send button. Viewer pane: rendered documents get an eyebrow label, bold title, muted summary, objective rows with colour-coded subject tag chips (reusing the calendar's subject colour categories, previous entry) and status pills, and lessons as a tappable list with a trailing chevron rather than plain underlined links. Written up in `product-spec.md` §3. No change to interaction model, tool surface, or data model.
+
+**Rationale:** The prototype's shell was functional but visually bare; the mockups gave Lodi something concrete to react to before handing this to a Claude Code session to actually implement in `client/src/App.css`/`App.tsx` (out of scope for this Cowork project per its own instructions — concept/spec only). Reusing the calendar's subject colour categories for the objective tag chips keeps colour meaning consistent across the app rather than introducing a second unrelated colour scheme.
+
+---
+
+### 2026-08-09 — Send button icon: hand-drawn yellow sunflower, not a standard icon
+
+**Decision:** The circular send button on the chat input pill (previous entry) uses a small hand-drawn sunflower icon — eight yellow petals around a dark amber centre — instead of a standard arrow glyph. Confirmed after two mockup passes (first tried the closest standard icon-set match, a generic flower outline, then a custom drawn sunflower once that wasn't close enough). `product-spec.md` §3 updated to describe it and to note it needs a small inline custom SVG in the client rather than an icon-font reference, since no standard icon set used by the app has a dedicated sunflower glyph.
+
+**Rationale:** A one-off personal/aesthetic touch Lodi asked for directly; noting the icon-font limitation in the spec now avoids Claude Code spending time hunting for a "sunflower" icon that doesn't exist in the standard set before landing on the same custom-SVG conclusion.
+
+---
+
 ### 2026-08-09 — `render_week_calendar` rebuilt as a colour-coded HTML grid
 
 **Decision:** Reconciled `TimetableService.renderWeekCalendarMarkdown` against the two spec updates above, made in the other session after the prototype's first pass (which had shipped a flat chronological list — date/time/subject/status, one row per slot — not the grid the spec described). Now: one row per distinct time band across the week's `Slot`s, one column per weekday (Mon–Fri), each cell background-coloured by category (`SlotType` mapped to Core/Topic/Specials/Routine via a fixed `Map`) with a legend below the table. Raw HTML, not a markdown table — GFM tables can't carry per-cell styling, and `marked` (client-side) passes raw HTML through untouched. Verified against real generated `Slot` data via the chat endpoint: correct grid shape, correct category colours, legend renders.
 
 **Rationale:** The method name (`...Markdown`) is now a slight misnomer — it emits an HTML fragment, not pure markdown — but left unchanged rather than renamed, since callers (the tool dispatcher) only care about the string it returns, and renaming purely for label accuracy isn't worth the churn right now.
+
+---
+
+### 2026-08-09 — Chat + viewer visual style implemented
+
+**Decision:** Implemented the three visual-style spec updates above (shell, sunflower icon, calendar colours already done) across both client and server:
+
+- **New shared `SubjectCategory` enum** (`core`) — the single source of truth for the four category colours, with `fromSlotType` (used by `TimetableService`'s calendar) and `fromSubjectName` (new, used by objective chips — Subjects are Jen's free-text names, not constrained to `SlotType`'s enum, so this matches known names and falls back to the Topic colour for anything else, e.g. Geography/History). `TimetableService` refactored to use it instead of its own private copy, so the calendar and the chips can't silently drift apart.
+- **`CurriculumService`'s three rendering methods rebuilt**: `list_topics`/topic-detail's lesson list/render_topic_detail's objectives now emit the eyebrow/title/meta/summary/objective-row/tap-list/chevron structure the spec describes, as raw HTML with CSS classes (chip/pill colours inline, same pattern as the calendar). Free-text content Claude actually wrote (`planContent`, `deckContent`, topic notes) stays plain markdown, deliberately *not* wrapped in a raw HTML tag — CommonMark stops parsing markdown syntax inside an HTML block, so wrapping would have silently broken formatting (headers, bold, lists) inside lesson plans. Status pill colours: delivered = green, pending = amber (as specified), partially_delivered = teal and skipped = grey (not specified, chosen to extend the scheme consistently).
+- **Client**: `App.tsx` restructured with a header bar (app name + a `connected`/`offline` indicator, tracked from `onError` vs. any successful stream event — an approximation, since the transport is a request-per-message SSE stream, not a persistent socket to genuinely monitor), chat bubbles for Jen's messages vs. plain serif-font flowing text for the assistant's (no bubble), a static-dot status line, and a rounded-pill input with a circular send button. New `SunflowerIcon.tsx` — inline SVG, eight petals via one `<ellipse>` rotated in a loop, since no icon set has this glyph. `App.css` gained CSS custom properties for the purple header/accent (light + a deeper-purple dark-mode override) and the new structural classes the server's HTML now targets.
+
+Verified against real data via the chat endpoint: topic detail renders with correct chip/pill markup and colours, markdown sections (`## Objectives`, `## Lessons`) still parse correctly despite the surrounding raw HTML. Both `./gradlew compileJava` and the client's `tsc -b` pass clean.
+
+**Rationale:** Splitting the colour categories into one shared enum (rather than duplicating the mapping in both `timetable` and `curriculum`) was a small extra step beyond what the spec asked for, but avoids the two features' colour schemes drifting apart the first time one of them changes independently — worth the minor coupling between the two modules for a value used purely for display consistency.

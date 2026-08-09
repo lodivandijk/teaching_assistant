@@ -1,5 +1,23 @@
 :root {
 	color-scheme: light dark;
+	--header-bg: #f1e6fb;
+	--header-fg: #3b2a56;
+	--accent: #7c5cbf;
+	--bubble-bg: #f4f4f5;
+	--bubble-border: #d8d8dc;
+	--border: #ccc;
+	--serif-font: Georgia, "Times New Roman", serif;
+}
+
+@media (prefers-color-scheme: dark) {
+	:root {
+		--header-bg: #3b2a56;
+		--header-fg: #f1e6fb;
+		--accent: #9b7bd4;
+		--bubble-bg: #2a2a2e;
+		--bubble-border: #46464b;
+		--border: #444;
+	}
 }
 
 body {
@@ -9,7 +27,52 @@ body {
 
 .app-shell {
 	display: flex;
+	flex-direction: column;
 	height: 100vh;
+}
+
+/* ---- Header ------------------------------------------------------- */
+
+.app-header {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	padding: 0.6rem 1rem;
+	background: var(--header-bg);
+	color: var(--header-fg);
+	flex-shrink: 0;
+}
+
+.app-title {
+	font-weight: 600;
+	font-size: 0.95rem;
+}
+
+.connection-status {
+	display: flex;
+	align-items: center;
+	gap: 0.4rem;
+	font-size: 0.8rem;
+	opacity: 0.85;
+}
+
+.connection-dot {
+	width: 8px;
+	height: 8px;
+	border-radius: 50%;
+	background: #22c55e;
+}
+
+.connection-status-offline .connection-dot {
+	background: #ef4444;
+}
+
+/* ---- Panes ---------------------------------------------------------- */
+
+.app-panes {
+	display: flex;
+	flex: 1;
+	min-height: 0;
 }
 
 .pane {
@@ -19,51 +82,170 @@ body {
 }
 
 .pane-chat {
-	border-right: 1px solid #ccc;
+	border-right: 1px solid var(--border);
 	display: flex;
 	flex-direction: column;
 }
+
+/* ---- Chat log -------------------------------------------------------- */
 
 .chat-log {
 	flex: 1;
 	overflow-y: auto;
 	display: flex;
 	flex-direction: column;
-	gap: 0.5rem;
+	gap: 0.6rem;
 }
 
-.chat-message {
-	padding: 0.5rem 0.75rem;
-	border-radius: 0.5rem;
+.chat-bubble-user {
+	align-self: flex-end;
+	background: var(--bubble-bg);
+	border: 1px solid var(--bubble-border);
+	border-radius: 1rem;
+	padding: 0.5rem 0.9rem;
+	max-width: 85%;
+	white-space: pre-wrap;
+}
+
+.chat-assistant-text {
+	align-self: flex-start;
+	font-family: var(--serif-font);
+	line-height: 1.5;
 	max-width: 90%;
 	white-space: pre-wrap;
 }
 
-.chat-message-user {
-	align-self: flex-end;
-	background: color-mix(in srgb, canvastext 8%, transparent);
-}
-
-.chat-message-assistant {
+.chat-status {
 	align-self: flex-start;
-	background: color-mix(in srgb, canvastext 4%, transparent);
-}
-
-.chat-message-status {
-	align-self: flex-start;
+	display: flex;
+	align-items: center;
+	gap: 0.4rem;
 	font-style: italic;
+	font-size: 0.85rem;
 	opacity: 0.6;
 }
 
+.chat-status-dot {
+	width: 6px;
+	height: 6px;
+	border-radius: 50%;
+	background: currentColor;
+	flex-shrink: 0;
+}
+
+/* ---- Chat input pill --------------------------------------------- */
+
 .chat-input {
 	display: flex;
+	align-items: center;
 	gap: 0.5rem;
 	padding-top: 0.75rem;
 }
 
 .chat-input input {
 	flex: 1;
-	padding: 0.5rem;
+	padding: 0.6rem 1rem;
+	border-radius: 999px;
+	border: 1px solid var(--border);
+	font-size: 0.95rem;
+	background: canvas;
+	color: canvastext;
+}
+
+.send-button {
+	width: 2.2rem;
+	height: 2.2rem;
+	border-radius: 50%;
+	border: none;
+	background: var(--accent);
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	cursor: pointer;
+	flex-shrink: 0;
+	padding: 0;
+}
+
+.send-button:disabled {
+	opacity: 0.5;
+	cursor: default;
+}
+
+/* ---- Viewer pane document chrome ----------------------------------
+   Structural classes only — subject-chip / status-pill colours are set
+   inline by the server (CurriculumService), same pattern as the calendar,
+   so they stay consistent across every rendered document without the
+   client needing to know the category→colour mapping. */
+
+.eyebrow {
+	text-transform: uppercase;
+	letter-spacing: 0.05em;
+	font-size: 0.75rem;
+	opacity: 0.6;
+	margin: 0 0 0.2rem;
+}
+
+.doc-title {
+	font-weight: 700;
+	font-size: 1.5rem;
+	margin: 0 0 0.3rem;
+}
+
+.doc-meta {
+	opacity: 0.65;
+	font-size: 0.85rem;
+	margin: 0 0 0.5rem;
+}
+
+.doc-summary {
+	opacity: 0.8;
+	margin: 0 0 1rem;
+}
+
+.objective-row {
+	display: flex;
+	align-items: center;
+	gap: 0.6rem;
+	padding: 0.4rem 0;
+	border-bottom: 1px solid var(--border);
+}
+
+.objective-text {
+	flex: 1;
+}
+
+.subject-chip,
+.status-pill {
+	font-size: 0.75rem;
+	padding: 0.15rem 0.55rem;
+	border-radius: 999px;
+	white-space: nowrap;
+}
+
+.tap-list {
+	list-style: none;
+	padding: 0;
+	margin: 0;
+}
+
+.tap-list li a {
+	display: flex;
+	align-items: center;
+	gap: 0.5rem;
+	padding: 0.5rem 0;
+	border-bottom: 1px solid var(--border);
+	text-decoration: none;
+	color: inherit;
+}
+
+.tap-list-meta {
+	flex: 1;
+	opacity: 0.6;
+	font-size: 0.85rem;
+}
+
+.chevron {
+	opacity: 0.4;
 }
 
 /* Narrow screens (iPhone, iPad portrait): stack vertically instead of
@@ -71,12 +253,12 @@ body {
    switch between — the viewer has no independent navigation of its own.
    See docs/technical-spec.md §1. */
 @media (max-width: 768px) {
-	.app-shell {
+	.app-panes {
 		flex-direction: column;
 	}
 
 	.pane-chat {
 		border-right: none;
-		border-bottom: 1px solid #ccc;
+		border-bottom: 1px solid var(--border);
 	}
 }

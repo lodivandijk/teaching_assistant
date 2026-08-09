@@ -1,24 +1,23 @@
 import { useRef, useState } from "react";
 import { marked } from "marked";
 import { streamChat } from "./chatStream";
+import { SunflowerIcon } from "./SunflowerIcon";
 
 /**
- * Chat + viewer shell — see docs/technical-spec.md §1.
+ * Chat + viewer shell — see docs/technical-spec.md §1 and product-spec.md
+ * §3's "Visual style" note (2026-08-09).
  *
  * The viewer pane has no independent navigation of its own by design: no
  * tabs, no lesson-list/calendar browsing UI. It only ever renders whatever
- * markdown-style document the agent's last chat turn produced (via a
- * `list_topics` / `render_topic_detail` / `render_lesson_detail` /
- * `render_week_calendar` tool call — see §5). Every request, including
- * routine lookups like "what topics do I have planned", goes through the
- * chat/agent loop.
+ * document the agent's last chat turn produced (via a `list_topics` /
+ * `render_topic_detail` / `render_lesson_detail` / `render_week_calendar`
+ * tool call — see §5), styled with the eyebrow/title/chip/pill/chevron
+ * classes defined in App.css — the server emits the structural HTML,
+ * this shell just supplies the CSS for it (see CurriculumService's
+ * rendering methods for why: raw HTML for chrome, plain markdown for
+ * free-text content, so marked can still parse the latter as markdown).
  *
- * Rendered documents link topic/lesson titles as `app:topic:<id>` /
- * `app:lesson:<id>` — clicking one re-asks the equivalent question in chat
- * rather than being a parallel navigation UI (see product-spec.md §3's
- * "tappable shortcuts" note).
- *
- * Prototype note: markdown is rendered via `dangerouslySetInnerHTML`
+ * Prototype note: markdown/HTML is rendered via `dangerouslySetInnerHTML`
  * without sanitization. Fine for now — the content only ever comes from
  * our own model's tool output, driven by Jen's own conversation — but
  * should get a sanitizer (e.g. DOMPurify) before this is exposed any more
@@ -29,6 +28,8 @@ interface ChatMessage {
 	role: "user" | "assistant" | "status";
 	text: string;
 }
+
+type ConnectionStatus = "connected" | "offline";
 
 function newSessionId(): string {
 	return crypto.randomUUID();
@@ -41,6 +42,7 @@ function App() {
 	);
 	const [draft, setDraft] = useState("");
 	const [sending, setSending] = useState(false);
+	const [connectionStatus, setConnectionStatus] = useState<ConnectionStatus>("connected");
 	const sessionId = useRef(newSessionId());
 
 	async function sendMessage(message: string) {
@@ -53,6 +55,7 @@ function App() {
 
 		await streamChat(sessionId.current, message, {
 			onStatus: (text) => {
+				setConnectionStatus("connected");
 				setMessages((prev) => {
 					if (statusIndex === -1) {
 						statusIndex = prev.length;
@@ -64,15 +67,18 @@ function App() {
 				});
 			},
 			onViewer: (markdown) => {
+				setConnectionStatus("connected");
 				setViewerHtml(marked.parse(markdown, { async: false }) as string);
 			},
 			onMessage: (text) => {
+				setConnectionStatus("connected");
 				setMessages((prev) => {
 					const next = statusIndex === -1 ? prev : prev.filter((_, i) => i !== statusIndex);
 					return [...next, { role: "assistant", text }];
 				});
 			},
 			onError: (text) => {
+				setConnectionStatus("offline");
 				setMessages((prev) => [...prev, { role: "assistant", text: `⚠️ ${text}` }]);
 			},
 		});
@@ -103,31 +109,58 @@ function App() {
 
 	return (
 		<div className="app-shell">
-			<section className="pane pane-chat" aria-label="Chat">
-				<div className="chat-log">
-					{messages.map((message, index) => (
-						<div key={index} className={`chat-message chat-message-${message.role}`}>
-							{message.text}
-						</div>
-					))}
-				</div>
-				<form className="chat-input" onSubmit={handleSend}>
-					<input
-						type="text"
-						value={draft}
-						onChange={(event) => setDraft(event.target.value)}
-						placeholder="Let's plan a rainforest topic for term 3..."
-						disabled={sending}
-					/>
-					<button type="submit" disabled={sending || !draft.trim()}>
-						Send
-					</button>
-				</form>
-			</section>
+			<header className="app-header">
+				<span className="app-title">Teaching assistant</span>
+				<span className={`connection-status connection-status-${connectionStatus}`}>
+					<span className="connection-dot" />
+					{connectionStatus === "connected" ? "Connected" : "Offline"}
+				</span>
+			</header>
 
-			<section className="pane pane-viewer" aria-label="Viewer" onClick={handleViewerClick}>
-				<div dangerouslySetInnerHTML={{ __html: viewerHtml }} />
-			</section>
+			<div className="app-panes">
+				<section className="pane pane-chat" aria-label="Chat">
+					<div className="chat-log">
+						{messages.map((message, index) => {
+							if (message.role === "status") {
+								return (
+									<div key={index} className="chat-status">
+										<span className="chat-status-dot" />
+										{message.text}
+									</div>
+								);
+							}
+							if (message.role === "user") {
+								return (
+									<div key={index} className="chat-bubble chat-bubble-user">
+										{message.text}
+									</div>
+								);
+							}
+							return (
+								<div key={index} className="chat-assistant-text">
+									{message.text}
+								</div>
+							);
+						})}
+					</div>
+					<form className="chat-input" onSubmit={handleSend}>
+						<input
+							type="text"
+							value={draft}
+							onChange={(event) => setDraft(event.target.value)}
+							placeholder="Let's plan a rainforest topic for term 3..."
+							disabled={sending}
+						/>
+						<button type="submit" className="send-button" disabled={sending || !draft.trim()} aria-label="Send">
+							<SunflowerIcon />
+						</button>
+					</form>
+				</section>
+
+				<section className="pane pane-viewer" aria-label="Viewer" onClick={handleViewerClick}>
+					<div dangerouslySetInnerHTML={{ __html: viewerHtml }} />
+				</section>
+			</div>
 		</div>
 	);
 }
