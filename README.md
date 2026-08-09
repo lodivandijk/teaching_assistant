@@ -33,7 +33,8 @@ docs/decisions-log.md before finishing.
     ├── product-spec.md       what it does and why — written here
     ├── technical-spec.md     how it's built — written later, in Claude Code
     ├── decisions-log.md      dated log of decisions + rationale, ongoing
-    └── feature-backlog.md    post-v1 features + Jen's usage feedback intake, ongoing
+    ├── feature-backlog.md    post-v1 features + Jen's usage feedback intake, ongoing
+    └── prototype-checklist.md   path to a working prototype, checked against actual repo state
 ```
 
 Keep `src/` (or any code) out of this folder until Claude Code creates it in step 2 — this folder stays spec-only.

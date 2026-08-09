@@ -20,6 +20,50 @@ body {
 
 .pane-chat {
 	border-right: 1px solid #ccc;
+	display: flex;
+	flex-direction: column;
+}
+
+.chat-log {
+	flex: 1;
+	overflow-y: auto;
+	display: flex;
+	flex-direction: column;
+	gap: 0.5rem;
+}
+
+.chat-message {
+	padding: 0.5rem 0.75rem;
+	border-radius: 0.5rem;
+	max-width: 90%;
+	white-space: pre-wrap;
+}
+
+.chat-message-user {
+	align-self: flex-end;
+	background: color-mix(in srgb, canvastext 8%, transparent);
+}
+
+.chat-message-assistant {
+	align-self: flex-start;
+	background: color-mix(in srgb, canvastext 4%, transparent);
+}
+
+.chat-message-status {
+	align-self: flex-start;
+	font-style: italic;
+	opacity: 0.6;
+}
+
+.chat-input {
+	display: flex;
+	gap: 0.5rem;
+	padding-top: 0.75rem;
+}
+
+.chat-input input {
+	flex: 1;
+	padding: 0.5rem;
 }
 
 /* Narrow screens (iPhone, iPad portrait): stack vertically instead of

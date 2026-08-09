@@ -26,5 +26,7 @@ setup.
 
 ## Status
 
-Scaffold only. `src/App.tsx` is a placeholder chat + viewer shell with no
-real logic yet.
+Prototype: `src/App.tsx` is a real chat + viewer shell — sends messages to
+the backend's SSE endpoint, streams tool-call status and the final reply,
+and renders whatever markdown the agent's last turn produced (via
+`marked`) in the viewer pane.

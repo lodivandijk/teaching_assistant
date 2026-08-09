@@ -143,8 +143,50 @@
 
 ---
 
+### 2026-08-09 — Build order: calendar renders as HTML for the prototype, PNG caching comes later
+
+**Decision:** The calendar-as-cached-image design (above) is still the v1 target, but the prototype builds a plain `render_week_calendar` HTML tool first — same rendering pipeline as `render_topic_detail`, live from `Slot`/`Event` rows, no `CalendarWeekRender` caching, no staleness tracking, nothing binary to serve. `get_week_calendar_image`/`CalendarWeekRender` and the dumb image-byte-serving REST path both move to "deliberately deferred past the prototype" in `prototype-checklist.md`, along with the open question of *how* to render an image (Java 2D vs. an HTML-to-image pipeline). `technical-spec.md` §1 and §5 updated to describe this as sequencing — build HTML first, add the PNG-cache optimization once that layout is proven — not a change to the eventual design.
+
+**Rationale:** Removes an open technical decision (image rendering technology) and a whole extra REST path from the critical path to a working prototype, with no cost to the eventual architecture — the image version was always meant to be a caching optimization over the same underlying render, so building the HTML version first is strictly a subset of that work, not a detour from it.
+
+---
+
 ### 2026-08-09 — Code reconciled with the chat-only rendering spec update
 
 **Decision:** Brought `backend/` and `client/` in line with the architecture change made in the concept-phase conversation (the "Superseded: dropped tabs..." entry above), which had updated the docs but not the code. Added `summary` and `notes` fields to `Topic`; added the `CalendarWeekRender` entity (Postgres `bytea`, unique per academic year + week start, `stale` flag). Rebuilt the client shell (`App.tsx`, `App.css`, `README.md`, the `vite.config.ts` proxy comment) around chat-only rendering — removed the pane-toggle state and tab UI entirely, kept only a responsive stacked layout for narrow screens. Updated the `curriculum`, `timetable`, `events`, and `agent` package-info.java files to reflect the Rendering tool group and the removal of the REST browsing split — `agent`'s previously stated "viewer pane doesn't go through this module" is now the opposite. Also fixed an inconsistency inside `technical-spec.md` itself: §2's module-boundaries description of the `client` package still said it "only depends on the REST contract," left over from before §1 was rewritten — updated to match.
 
 **Rationale:** The docs had been ahead of the code since the previous session, by design (explicitly held off on reconciling until told to proceed). Closing that gap now, before any real Tier 2 implementation starts, so that work is written against the current architecture rather than the superseded one. Both `./gradlew compileJava` and the client's `tsc -b` were run clean after the changes.
+
+---
+
+### 2026-08-09 — Confirmed: draft-then-persist, no staging entity
+
+**Decision:** When Jen is iterating on a topic or lesson conversationally — drafting and revising the rendered markdown-style document, the same way this Cowork session was used to draft Year 4 science content — nothing is written to Postgres until she confirms it. The agent only calls `create_topic`/`update_topic` or `create_lesson`/`update_lesson` at that confirmation point. There is no separate `Draft` entity or staging table in the data model (§3); the in-progress conversation itself holds the unsaved state. Documented explicitly in `technical-spec.md` §5, alongside the Planning tool list.
+
+**Rationale:** This was an implicit consequence of the existing tool-call design (§5's create/update tools are the only write path, and the agent isn't required to call them on every turn) rather than a new mechanism, but it hadn't been stated anywhere, so a future reader (or Claude Code session) could reasonably have assumed a draft table was needed. Confirming it now avoids that ambiguity being rediscovered later. No schema change follows from this — it's a clarification of behaviour, not a new entity.
+
+---
+
+### 2026-08-09 — Prototype built and verified end-to-end against the real API
+
+**Decision:** Built and smoke-tested a working vertical slice per `prototype-checklist.md`'s Phases 0/1/2 and most of Phase 4 (see that file for the item-by-item checklist, now updated to match). Summary of what exists now that didn't before this pass:
+
+- **Repositories** for the `core` entities the prototype touches (`AcademicYear`, `Subject`, `LearningObjective`, `Topic`, `TopicObjective`, `Lesson`, `LessonObjective`, `TimetableTemplate`, `Holiday`, `Slot`).
+- **`curriculum` module**: `CurriculumService` — topic/objective/lesson planning, plus the markdown-rendering methods behind `list_topics`/`render_topic_detail`/`render_lesson_detail`.
+- **`timetable` module**: `TimetableService` — `set_timetable_template`, `generate_slots_for_year` (materializes `Slot` rows, skipping `Holiday` dates), `add_holiday`, and `render_week_calendar` (a live markdown table from that week's `Slot` rows — the prototype stand-in for the eventual `get_week_calendar_image`/`CalendarWeekRender` caching, per the 2026-08-09 "Build order" entry above).
+- **`agent` module**: a real Claude tool-use loop (`AgentChatService`) exposing 18 tools via `AgentToolSchemas`/`ToolDispatcher`, an SSE chat endpoint (`ChatController`), and in-memory conversation history (`ConversationStore`).
+- **`client`**: `App.tsx` is a real chat + viewer shell — manual SSE parsing over `fetch` (not `EventSource`, which can't send a POST body), markdown rendering via `marked`, and tappable `app:topic:<id>`/`app:lesson:<id>` links in rendered documents that re-send the equivalent chat message on click (the "tappable shortcut" behaviour from `product-spec.md` §3, now actually implemented, not just described in a comment).
+
+Three implementation choices made along the way, beyond what was already settled in the design conversation or `prototype-checklist.md`:
+
+- **Manual tool-use loop, not `BetaToolRunner`** — a deliberate deviation from `prototype-checklist.md`'s suggestion. The runner instantiates tool classes via reflection/Jackson per call, which doesn't fit tools that need injected Spring-managed services (the domain services wrapping repositories). A hand-written loop gives full control over dispatch into those beans. Verified against the actual Anthropic Java SDK source (`ToolUnion.ofTool`, `MessageCreateParams.Builder.messages()`/`.tools()`, the `_input()`/`ToolUseBlockParam` echo-back pattern) via the SDK repo rather than guessed.
+- **Thinking explicitly disabled** for the prototype (`ThinkingConfigDisabled`) — avoids needing to round-trip `ThinkingBlock`s (preserve-unchanged-with-signature) through the manual loop's history. A reasonable simplification to revisit once the loop's correctness was proven; it now has been.
+- **Non-streaming Claude calls internally**, even though the client-facing endpoint is SSE — tool-call status events substitute for real token-by-token streaming. `MAX_TOKENS` set to 8192, comfortably under the ~16K non-streaming timeout risk threshold. True streaming is a reasonable next step, not part of this pass.
+
+**One tool-surface gap found by testing, fixed on the spot:** `generate_slots_for_year`/`add_holiday` require an explicit `academicYearId`, but there was no way to discover an already-existing year's id (unlike `create_subject`/`create_topic`, which default to "the current year" on their own). The model handled the missing capability gracefully — it recognized the gap, avoided guessing or creating throwaway data, and asked for clarification — but the gap was real. Added `get_current_academic_year` and a system-prompt note to check it first.
+
+**Verification:** two full multi-turn conversations against the real Anthropic API and a local Postgres (role/database created for local dev, documented in the new `backend/README.md`) — (1) academic year → subject → topic → objective → linked → rendered, and a same-session follow-up generating a full three-tier-differentiated lesson, confirming conversation continuity; (2) timetable setup → ~700 slots generated for the year → a specific week's calendar rendered correctly as a markdown table. Both `./gradlew compileJava` and the client's `tsc -b` pass clean throughout.
+
+**Remaining, explicitly not done this pass** (per `prototype-checklist.md`'s now-updated Phase 0/3/4): a real migration tool (Flyway — still `ddl-auto: update`); `client/Dockerfile` and wiring it into `docker-compose.yml`; automated test coverage (verification so far is the manual smoke tests above, not a test suite).
+
+**Rationale:** `prototype-checklist.md` turned out to define "prototype" more broadly than assumed at the start of this pass (it explicitly wants timetable setup and a calendar render, not just the topic/lesson planning loop) — discovered partway through by checking `git status` against unfamiliar files, not assumed from memory. Closing those gaps rather than stopping at the narrower scope keeps this session's output matching the checklist that was actually written to guide it, and the `get_current_academic_year` gap is exactly the kind of thing a real smoke test against the live API surfaces that reasoning about the tool list in the abstract wouldn't have caught.

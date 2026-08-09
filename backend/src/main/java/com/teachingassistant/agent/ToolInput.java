@@ -1,0 +1,57 @@
+package com.teachingassistant.agent;
+
+import com.anthropic.core.JsonValue;
+import java.time.LocalDate;
+import java.util.Map;
+import java.util.UUID;
+
+/** Ergonomic read access over a tool_use block's raw JSON input. */
+final class ToolInput {
+
+	private final Map<String, JsonValue> raw;
+
+	@SuppressWarnings("unchecked")
+	private ToolInput(JsonValue input) {
+		this.raw = (Map<String, JsonValue>) input.asObject().orElseThrow();
+	}
+
+	static ToolInput of(JsonValue input) {
+		return new ToolInput(input);
+	}
+
+	String requireString(String key) {
+		JsonValue value = raw.get(key);
+		if (value == null) {
+			throw new IllegalArgumentException("Missing required field: " + key);
+		}
+		return value.asStringOrThrow();
+	}
+
+	String optString(String key) {
+		JsonValue value = raw.get(key);
+		return value == null ? null : value.asStringOrThrow();
+	}
+
+	UUID requireUuid(String key) {
+		return UUID.fromString(requireString(key));
+	}
+
+	UUID optUuid(String key) {
+		String value = optString(key);
+		return value == null ? null : UUID.fromString(value);
+	}
+
+	LocalDate requireDate(String key) {
+		return LocalDate.parse(requireString(key));
+	}
+
+	LocalDate optDate(String key) {
+		String value = optString(key);
+		return value == null ? null : LocalDate.parse(value);
+	}
+
+	/** Raw access for fields needing custom parsing (e.g. arrays) beyond the typed helpers above. */
+	JsonValue rawField(String key) {
+		return raw.get(key);
+	}
+}

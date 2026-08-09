@@ -15,11 +15,13 @@ plus a single viewer pane with no independent navigation of its own: there
 are no tabs, no lesson-list browsing UI, no calendar UI. Jen asks for
 whatever she wants ("what topics do I have planned", "show me topic Maths —
 Division", "show me this week's calendar") and the viewer pane renders
-whatever the agent's last response produced — a markdown-style document, or
-a calendar image. Items inside a rendered document (a topic name, a lesson
-title) are tappable shortcuts that re-ask the equivalent question rather than
-requiring Jen to retype it; they are not a parallel navigation UI, just a
-shortcut for typing.
+whatever the agent's last response produced — a markdown-style document for
+topics, lessons, and (initially) the calendar too. Items inside a rendered
+document (a topic name, a lesson title) are tappable shortcuts that re-ask
+the equivalent question rather than requiring Jen to retype it; they are not
+a parallel navigation UI, just a shortcut for typing. The calendar becomes a
+cached image later (§5, `get_week_calendar_image`) — that's an optimization
+on top of this, not a different way of asking for it.
 
 ```
 ┌─────────────────────────────────────────────────────────────┐
@@ -56,11 +58,12 @@ One access path for decisions, a second for raw bytes only:
   Sonnet is negligible (a single tool-call turn), while a second parallel
   path was extra surface area for no real benefit at this scale.
 - **Plain REST, but only for serving bytes the agent already decided to
-  show.** When the agent's answer includes a calendar image, its response
-  references an image ID; the client fetches the actual image bytes via a
-  dumb `GET`. This is not a browsing shortcut — the agent already made every
-  decision about *what* to show; REST here just avoids round-tripping binary
-  image data through the model.
+  show.** Once the calendar is a cached image (§5, later), the agent's
+  answer references an image ID and the client fetches the bytes via a
+  dumb `GET` — not a browsing shortcut, just avoiding round-tripping binary
+  data through the model. Until then, there's nothing binary to serve: the
+  calendar renders as HTML like everything else, so this REST path isn't
+  needed for the prototype at all — SSE carries everything.
 
 ## 2. Module boundaries
 
@@ -382,6 +385,15 @@ Tools are Java methods over the Tier 2 domain services, exposed to Claude via
 - `create_lesson`, `update_lesson` — content, differentiation, deck, all inline
 - `link_lesson_objective` / `unlink_lesson_objective` — direct control over the join table, used heavily during replanning
 
+**Draft-then-persist, not a staging table.** There is no `Draft` entity —
+while Jen is iterating on a topic or lesson conversationally (rendered as a
+markdown-style document she can ask to change), that content only exists in
+the conversation. The agent doesn't call `create_topic`/`create_lesson` or
+`update_topic`/`update_lesson` until Jen confirms she's happy with it; that
+tool call is the single point where the content is written to Postgres.
+There's nothing to reconcile or clean up if she abandons a draft mid-edit —
+it simply never got persisted.
+
 **Timetable & calendar**
 - `set_timetable_template` — natural-language schedule setup → `TemplateSlot` rows
 - `generate_slots_for_year` — materializes `Slot` rows, respecting `Holiday`s
@@ -408,8 +420,16 @@ there is no separate browsing/REST path)*
   as a standalone document
 - `update_topic_notes` — appends to or edits `Topic.notes`, for when Jen
   wants something remembered against a topic that isn't a structured field
-- `get_week_calendar_image` — returns the cached `CalendarWeekRender` for a
-  given week (regenerating first if `stale`, per §3)
+- `render_week_calendar` — **build this first.** Renders a week's grid as
+  an HTML document straight from that week's `Slot`/`Event` rows, the same
+  way `render_topic_detail` renders from `Topic`/`Lesson` — no caching, no
+  image, nothing to mark stale. Cheap enough to recompute live every time
+  at this data size.
+- `get_week_calendar_image` — **later, not needed for the prototype.** The
+  cached-PNG version of the above, backed by `CalendarWeekRender` (§3).
+  Only worth building once `render_week_calendar`'s HTML layout is settled
+  from real use — swapping the tool's implementation without changing what
+  it means to ask for "this week's calendar."
 
 **Events**
 - `create_event` — auto-cancels overlapping slots
