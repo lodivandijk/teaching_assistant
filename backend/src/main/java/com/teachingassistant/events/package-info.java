@@ -11,8 +11,9 @@
  * <p>Tools this module backs: {@code create_event},
  * {@code link_event_objective}. See docs/technical-spec.md §5.
  *
- * <p>Two thin dependency edges, not full coupling: creating an Event
- * auto-cancels overlapping {@code timetable} Slots for that day, and
+ * <p>Three thin dependency edges, not full coupling: creating an Event
+ * auto-cancels overlapping {@code timetable} Slots for that day and marks
+ * that week's {@code timetable} {@code CalendarWeekRender} stale, and
  * {@code link_event_objective} writes into {@code curriculum}'s
  * {@code TopicObjective}. Otherwise self-contained.
  */

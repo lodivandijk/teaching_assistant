@@ -55,6 +55,21 @@ public class Topic {
 	@Column(nullable = false)
 	private LocalDate endDate;
 
+	/** Short prose description, shown at the top of the rendered topic document. */
+	@Column(columnDefinition = "text")
+	private String summary;
+
+	/**
+	 * Running freeform discussion the agent appends to on request — "note
+	 * that for next year", a reflection after teaching a lesson, anything
+	 * worth remembering that isn't a structured field. Distinct from
+	 * {@link TopicObjective#getNotes()} (scoped to one objective) and from
+	 * {@link Lesson#getPlanContent()} (the plan itself). Rendered at the
+	 * bottom of the topic's document view.
+	 */
+	@Column(columnDefinition = "text")
+	private String notes;
+
 	@Builder.Default
 	@OneToMany(mappedBy = "topic", cascade = CascadeType.ALL, orphanRemoval = true)
 	private List<TopicObjective> objectives = new ArrayList<>();

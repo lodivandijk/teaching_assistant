@@ -10,18 +10,29 @@ it should be readable without the conversation that produced it. See
 This is an **agent with tools and durable memory**, not a CRUD application
 with a chatbot bolted on. The intelligence and the actions — planning topics,
 writing lesson content, updating the calendar, tracking curriculum coverage,
-proposing replans — live in a Claude-driven conversation loop. The UI (chat +
-viewer pane) is a thin window onto that agent's tools and persistent state.
+proposing replans — live in a Claude-driven conversation loop. The UI is chat
+plus a single viewer pane with no independent navigation of its own: there
+are no tabs, no lesson-list browsing UI, no calendar UI. Jen asks for
+whatever she wants ("what topics do I have planned", "show me topic Maths —
+Division", "show me this week's calendar") and the viewer pane renders
+whatever the agent's last response produced — a markdown-style document, or
+a calendar image. Items inside a rendered document (a topic name, a lesson
+title) are tappable shortcuts that re-ask the equivalent question rather than
+requiring Jen to retype it; they are not a parallel navigation UI, just a
+shortcut for typing.
 
 ```
 ┌─────────────────────────────────────────────────────────────┐
 │  Client — React SPA (PWA)                                    │
-│  Chat pane  ←→  Viewer pane (lesson list / plan / deck /      │
-│                  calendar / coverage)                         │
+│  Chat pane  ←→  Viewer pane (renders whichever markdown       │
+│                  document or calendar image the agent's       │
+│                  last turn returned — no independent nav)      │
 └───────────────────────┬───────────────────────┬──────────────┘
-                         │ SSE (chat)            │ REST (viewer reads/writes)
-                         ▼                       ▼
-┌─────────────────────────────────────────────────────────────┐
+                         │ SSE (chat, all        │ REST (dumb byte-serving
+                         │ requests incl.        │ only — e.g. GET the cached
+                         │ browsing)             │ calendar image the agent
+                         ▼                       │ just referenced)
+┌─────────────────────────────────────────────────▼──────────┐
 │  backend — single Spring Boot monolith                       │
 │                                                                │
 │  agent module ──tools──▶  domain services (timetable,         │
@@ -36,15 +47,20 @@ viewer pane) is a thin window onto that agent's tools and persistent state.
                          reachable only via Tailscale
 ```
 
-Two access paths into the backend, deliberately kept separate:
+One access path for decisions, a second for raw bytes only:
 
-- **Viewer pane → plain REST endpoints.** Browsing the lesson list, calendar,
-  or coverage view never goes through the LLM — it's a normal API call
-  against the domain services. No cost, no latency, no round-trip through a
-  conversation.
-- **Chat → the agent loop.** The same domain services are also wrapped as
-  tools the model can call when Jen is actively planning or asking the
-  assistant to do something. One set of service methods, two ways in.
+- **Chat → the agent loop, for everything.** There is no separate no-LLM
+  browsing path. Even "what topics do I have planned" is interpreted by the
+  agent and answered with a tool call — deliberately, since this is a single
+  low-volume user and the cost/latency of routing routine lookups through
+  Sonnet is negligible (a single tool-call turn), while a second parallel
+  path was extra surface area for no real benefit at this scale.
+- **Plain REST, but only for serving bytes the agent already decided to
+  show.** When the agent's answer includes a calendar image, its response
+  references an image ID; the client fetches the actual image bytes via a
+  dumb `GET`. This is not a browsing shortcut — the agent already made every
+  decision about *what* to show; REST here just avoids round-tripping binary
+  image data through the model.
 
 ## 2. Module boundaries
 
@@ -66,9 +82,10 @@ complexity. Internally it's organized into packages under
 - `assets` — `Asset`; upload, generation, search
 - `events` — `Event`, `EventObjective`; thin dependency edges into
   `curriculum` (objective linking) and `timetable` (auto-cancelling slots)
-- `client` (separate codebase, React) — only depends on the REST contract,
-  not backend internals, so it can proceed in parallel with all of the above
-  once endpoint shapes are drafted
+- `client` (separate codebase, React) — only depends on the chat SSE
+  contract plus the narrow image-serving REST path (§1), not backend
+  internals, so it can proceed in parallel with all of the above once those
+  shapes are drafted
 
 **Tier 3 — integration (sequential; needs Tier 2 to exist)**
 - `agent` — the Claude tool-use loop, system prompt, conversation/session
@@ -148,6 +165,27 @@ queries — nothing is computed from a recurrence rule at query time.
 `LUNCHTIME`, and `ACCELERATED_READER` slots exist for calendar completeness
 but never carry a `Lesson` — no planning happens for them.
 
+```java
+class CalendarWeekRender {
+    UUID id;
+    AcademicYear academicYear;
+    LocalDate weekStart;         // Monday of the rendered week
+    byte[] image;                // PNG, stored as Postgres bytea — small enough
+                                  // that a second storage target isn't worth it,
+                                  // and it rides along in the existing pg_dump backup
+    Instant renderedAt;
+    boolean stale;                // set true by any Slot/Event mutation touching this week
+}
+```
+
+The calendar is never computed at request time. `get_week_calendar_image`
+(§5) checks `stale` first: if false, it serves the cached `image` as-is; if
+true (or no row exists yet for that week), it regenerates from that week's
+`Slot`/`Event` rows, stores the new image, and clears `stale`. Any tool that
+mutates a `Slot` or creates/edits an `Event` marks the `CalendarWeekRender`
+row for that date's week `stale = true` — regeneration itself is always
+lazy, on next request, not triggered eagerly by the write.
+
 ### Curriculum & subject
 
 ```java
@@ -190,6 +228,8 @@ class Topic {
     String title;                // "Rainforest", "Maths — Division"
     LocalDate startDate;
     LocalDate endDate;
+    String summary;               // short prose description, shown at the top of the rendered topic document
+    String notes;                 // running freeform discussion the agent appends to on request — "note that for next year"
     List<TopicObjective> objectives;
     List<Lesson> lessons;
 }
@@ -223,6 +263,14 @@ objectives it covers from the Subject's bank. A Topic usually draws
 objectives from one Subject, but can be cross-cutting (Rainforest ← Geography
 + Art). `Topic` carries its own date range rather than belonging to a fixed
 term, since it can span term boundaries.
+
+`Topic.notes` is where "any other discussion saved against it" lives — free
+text the agent appends to when Jen says something worth remembering that
+isn't a structured field (a reflection after teaching a lesson, an idea for
+next year). It's distinct from `TopicObjective.notes` (scoped to one
+objective's coverage) and from `Lesson.planContent` (the plan itself) —
+`Topic.notes` is the running discussion log rendered at the bottom of the
+topic's document view.
 
 Differentiation and the teaching deck are **not** separate entities —
 `Lesson.planContent` and `Lesson.deckContent` hold them inline. Format export
@@ -342,10 +390,26 @@ Tools are Java methods over the Tier 2 domain services, exposed to Claude via
 - `cancel_slot`
 - `query_available_slots` — open slots for a subject in a date range
 
-**Coverage & queries** *(also exposed as plain REST endpoints for the viewer pane — see §1)*
+**Coverage & queries**
 - `get_topic_coverage`, `get_subject_coverage`
 - `find_cross_subject_links` — topics/objectives overlapping in a date window
 - `get_remaining_capacity` — unassigned slots for a subject in a date range
+
+**Rendering** *(these are what the viewer pane actually displays — see §1;
+there is no separate browsing/REST path)*
+- `list_topics` — renders the topics-overview document (title, subject(s),
+  lesson count, delivered/pending split); tapping a topic in the rendered
+  document re-asks `render_topic_detail` for it
+- `render_topic_detail` — renders one topic's full document: `summary`,
+  objectives with status, lessons with status (tappable through to
+  `render_lesson_detail`), and `Topic.notes`
+- `render_lesson_detail` — renders a lesson's plan (all three differentiation
+  tiers) with its deck linked inline underneath — the deck is never rendered
+  as a standalone document
+- `update_topic_notes` — appends to or edits `Topic.notes`, for when Jen
+  wants something remembered against a topic that isn't a structured field
+- `get_week_calendar_image` — returns the cached `CalendarWeekRender` for a
+  given week (regenerating first if `stale`, per §3)
 
 **Events**
 - `create_event` — auto-cancels overlapping slots
@@ -372,7 +436,10 @@ no separate glossary or help UI; this is a behaviour, not a feature.
   TLS certificate management — devices reach the app over the tailnet.
 - **Backups**: scheduled `pg_dump` plus an off-box copy. Destination
   (external drive vs. a cloud target) is not yet decided — doesn't block
-  the initial build.
+  the initial build. Cached calendar images (`CalendarWeekRender.image`,
+  §3) live in Postgres too, so they're covered by the same `pg_dump` without
+  a second backup target — a deliberate reason to store them as bytea
+  rather than on disk or in object storage.
 - **Offline mode**: deliberately not designed in at this stage. It's scoped
   as *read-cached only* (no offline planning — the agent needs the LLM API
   regardless), which makes it a purely additive client-side layer (service

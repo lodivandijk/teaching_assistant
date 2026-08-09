@@ -14,8 +14,14 @@
  * help UI — this is a behaviour, not a feature. See
  * docs/technical-spec.md §5.
  *
- * <p>The viewer pane does <b>not</b> go through this module — it reads the
- * same domain services directly via plain REST endpoints. See
- * docs/technical-spec.md §1.
+ * <p>The viewer pane has no independent navigation or browsing path of its
+ * own — every request, including routine lookups, goes through this
+ * module's tool-use loop and comes back as a rendered document via the
+ * Rendering tool group ({@code list_topics}, {@code render_topic_detail},
+ * {@code render_lesson_detail}, {@code get_week_calendar_image}, etc.,
+ * backed by {@code curriculum} and {@code timetable}). Plain REST is used
+ * only downstream of that, to serve the raw bytes of a cached calendar
+ * image the agent has already decided to show — never as an independent
+ * browsing path. See docs/technical-spec.md §1/§5.
  */
 package com.teachingassistant.agent;

@@ -9,26 +9,7 @@ body {
 
 .app-shell {
 	display: flex;
-	flex-direction: column;
 	height: 100vh;
-}
-
-.pane-toggle {
-	display: none;
-	gap: 0.5rem;
-	padding: 0.5rem;
-	border-bottom: 1px solid #ccc;
-}
-
-.pane-toggle button {
-	flex: 1;
-	padding: 0.5rem;
-}
-
-.panes {
-	flex: 1;
-	display: flex;
-	overflow: hidden;
 }
 
 .pane {
@@ -41,26 +22,17 @@ body {
 	border-right: 1px solid #ccc;
 }
 
-/* Narrow screens (iPhone, iPad portrait): tab toggle, one pane at a time.
+/* Narrow screens (iPhone, iPad portrait): stack vertically instead of
+   side-by-side. This is responsive layout only, not a navigation mode to
+   switch between — the viewer has no independent navigation of its own.
    See docs/technical-spec.md §1. */
 @media (max-width: 768px) {
-	.pane-toggle {
-		display: flex;
-	}
-
-	.panes {
+	.app-shell {
 		flex-direction: column;
-	}
-
-	.pane {
-		display: none;
-	}
-
-	.pane[data-active="true"] {
-		display: block;
 	}
 
 	.pane-chat {
 		border-right: none;
+		border-bottom: 1px solid #ccc;
 	}
 }

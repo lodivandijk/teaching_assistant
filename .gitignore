@@ -8,6 +8,7 @@
 # Backend (Gradle / Java)
 backend/.gradle/
 backend/build/
+backend/bin/
 backend/out/
 *.class
 *.iml
@@ -18,6 +19,10 @@ client/node_modules/
 client/dist/
 client/build/
 client/.vite/
+*.tsbuildinfo
+
+# Editor
+.vscode/
 
 # OS
 .DS_Store

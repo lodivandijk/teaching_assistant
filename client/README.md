@@ -5,11 +5,12 @@ full architecture and rationale.
 
 ## What this depends on
 
-Only the backend's **REST contract** (see `technical-spec.md` §5 — the
-"also exposed as plain REST endpoints" tools, plus the chat SSE endpoint),
-not any backend implementation detail. That's deliberate: this client can be
-built out in parallel with the backend's Tier 2 domain modules once endpoint
-shapes are agreed, per the module boundaries in `technical-spec.md` §2.
+The backend's **chat SSE endpoint**, for everything. There is no separate
+REST browsing path — even a routine lookup like "what topics do I have
+planned" goes through the agent loop and comes back as a rendered
+document. REST is used only to fetch the raw bytes of a cached calendar
+image once the agent has already referenced one in its answer (see
+`technical-spec.md` §1/§5, `get_week_calendar_image`).
 
 ## Local development
 
@@ -19,7 +20,8 @@ npm run dev
 ```
 
 The dev server proxies `/api/*` to `http://localhost:8080` (see
-`vite.config.ts`) — run the backend locally alongside this for a working
+`vite.config.ts`) — that covers the image-serving path only; the chat SSE
+endpoint is separate. Run the backend locally alongside this for a working
 setup.
 
 ## Status

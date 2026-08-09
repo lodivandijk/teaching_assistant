@@ -24,7 +24,8 @@ export default defineConfig({
 	],
 	server: {
 		proxy: {
-			// Backend REST API — see docs/technical-spec.md §1.
+			// Dumb byte-serving only (e.g. cached calendar images) — the chat
+			// SSE endpoint carries everything else. See docs/technical-spec.md §1.
 			"/api": "http://localhost:8080",
 		},
 	},
