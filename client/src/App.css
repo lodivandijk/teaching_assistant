@@ -7,6 +7,8 @@
 	--bubble-border: #d8d8dc;
 	--border: #ccc;
 	--serif-font: Georgia, "Times New Roman", serif;
+	--sidebar-bg: #faf7fd;
+	--sidebar-active: #ece2f8;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -17,6 +19,8 @@
 		--bubble-bg: #2a2a2e;
 		--bubble-border: #46464b;
 		--border: #444;
+		--sidebar-bg: #1e1b24;
+		--sidebar-active: #3b2a56;
 	}
 }
 
@@ -67,12 +71,156 @@ body {
 	background: #ef4444;
 }
 
+/* ---- Sidebar of past chats ------------------------------------------
+   A slide-over drawer on iPad/iPhone, opened from the header; stays open
+   beside the chat on wide screens once opened. */
+
+.header-left {
+	display: flex;
+	align-items: center;
+	gap: 0.5rem;
+}
+
+.icon-button {
+	background: none;
+	border: none;
+	color: inherit;
+	font-size: 1.15rem;
+	cursor: pointer;
+	padding: 0.1rem 0.4rem;
+	border-radius: 6px;
+}
+
+.icon-button:hover {
+	background: rgba(0, 0, 0, 0.08);
+}
+
+.app-body {
+	display: flex;
+	flex: 1;
+	min-height: 0;
+	position: relative;
+}
+
+.sidebar {
+	display: none;
+	flex-direction: column;
+	width: 270px;
+	flex-shrink: 0;
+	background: var(--sidebar-bg);
+	border-right: 1px solid var(--border);
+	overflow-y: auto;
+	padding: 0.75rem;
+	box-sizing: border-box;
+}
+
+.sidebar-open {
+	display: flex;
+}
+
+.sidebar-backdrop {
+	display: none;
+}
+
+.new-chat-button {
+	padding: 0.55rem 0.8rem;
+	border-radius: 999px;
+	border: 1px solid var(--accent);
+	background: none;
+	color: var(--accent);
+	font-weight: 600;
+	cursor: pointer;
+	text-align: left;
+}
+
+.chat-list {
+	list-style: none;
+	margin: 0.75rem 0 0;
+	padding: 0;
+}
+
+.chat-group {
+	font-size: 0.75rem;
+	text-transform: uppercase;
+	letter-spacing: 0.04em;
+	opacity: 0.6;
+	margin: 0.9rem 0 0.3rem 0.4rem;
+}
+
+.chat-item {
+	display: flex;
+	align-items: center;
+	border-radius: 8px;
+}
+
+.chat-item:hover,
+.chat-item-active {
+	background: var(--sidebar-active);
+}
+
+.chat-item-title {
+	flex: 1;
+	min-width: 0;
+	text-align: left;
+	background: none;
+	border: none;
+	color: inherit;
+	padding: 0.5rem 0.4rem;
+	font-size: 0.9rem;
+	cursor: pointer;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.chat-item-action {
+	background: none;
+	border: none;
+	color: inherit;
+	cursor: pointer;
+	opacity: 0;
+	padding: 0.3rem;
+	font-size: 0.85rem;
+}
+
+.chat-item:hover .chat-item-action,
+.chat-item-active .chat-item-action {
+	opacity: 0.6;
+}
+
+/* Touch screens have no hover, so keep the actions visible. */
+@media (hover: none) {
+	.chat-item-action {
+		opacity: 0.6;
+	}
+}
+
+@media (max-width: 1100px) {
+	.sidebar {
+		position: absolute;
+		top: 0;
+		bottom: 0;
+		left: 0;
+		z-index: 20;
+		box-shadow: 2px 0 12px rgba(0, 0, 0, 0.2);
+	}
+
+	.sidebar-backdrop {
+		display: block;
+		position: absolute;
+		inset: 0;
+		z-index: 10;
+		background: rgba(0, 0, 0, 0.25);
+	}
+}
+
 /* ---- Panes ---------------------------------------------------------- */
 
 .app-panes {
 	display: flex;
 	flex: 1;
 	min-height: 0;
+	min-width: 0;
 }
 
 .pane {
@@ -112,7 +260,15 @@ body {
 	font-family: var(--serif-font);
 	line-height: 1.5;
 	max-width: 90%;
-	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+
+.chat-assistant-text > :first-child {
+	margin-top: 0;
+}
+
+.chat-assistant-text > :last-child {
+	margin-bottom: 0;
 }
 
 .chat-status {

@@ -28,4 +28,6 @@ server:
 # environment variable in the Docker Compose file / host environment.
 anthropic:
   api-key: ${ANTHROPIC_API_KEY:}
-  model: claude-sonnet-5
+  model: ${ANTHROPIC_MODEL:claude-sonnet-5-5}
+  # Small, cheap model for naming new chats in the sidebar.
+  title-model: ${ANTHROPIC_TITLE_MODEL:claude-haiku-5-5}

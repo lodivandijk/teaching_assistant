@@ -1,89 +1,144 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { marked } from "marked";
-import { streamChat } from "./chatStream";
+import {
+	type ConversationSummary,
+	deleteConversation,
+	listConversations,
+	openConversation,
+	renameConversation,
+	streamChat,
+} from "./chatStream";
 import { SunflowerIcon } from "./SunflowerIcon";
 
 /**
  * Chat + viewer shell — see docs/technical-spec.md §1 and product-spec.md
- * §3's "Visual style" note (2026-08-09).
+ * §3's "Visual style" note (2026-08-09) — plus a sidebar of past chats
+ * (decisions-log 2026-12-10), a slide-over drawer opened from the header.
  *
- * The viewer pane has no independent navigation of its own by design: no
- * tabs, no lesson-list/calendar browsing UI. It only ever renders whatever
- * document the agent's last chat turn produced (via a `list_topics` /
- * `render_topic_detail` / `render_lesson_detail` / `render_week_calendar`
- * tool call — see §5), styled with the eyebrow/title/chip/pill/chevron
- * classes defined in App.css — the server emits the structural HTML,
- * this shell just supplies the CSS for it (see CurriculumService's
- * rendering methods for why: raw HTML for chrome, plain markdown for
- * free-text content, so marked can still parse the latter as markdown).
+ * The viewer pane has no independent navigation of its own by design. It
+ * renders whatever page the agent's tools produced most recently in this
+ * chat; tapping a topic or lesson link re-asks for it in chat.
  *
  * Prototype note: markdown/HTML is rendered via `dangerouslySetInnerHTML`
- * without sanitization. Fine for now — the content only ever comes from
- * our own model's tool output, driven by Jen's own conversation — but
- * should get a sanitizer (e.g. DOMPurify) before this is exposed any more
- * broadly than a single trusted user on a private network.
+ * without sanitization. Fine for a single trusted user on a private
+ * network, since the content only comes from our own model's output.
  */
 
 interface ChatMessage {
-	role: "user" | "assistant" | "status";
+	role: "user" | "assistant";
 	text: string;
+	viewer?: string | null;
 }
 
 type ConnectionStatus = "connected" | "offline";
 
-function newSessionId(): string {
-	return crypto.randomUUID();
+const CURRENT_CHAT_KEY = "currentConversationId";
+const EMPTY_VIEWER =
+	"<p><em>Ask something in chat. This pane shows whatever the assistant last showed you.</em></p>";
+
+function renderMarkdown(markdown: string): string {
+	return marked.parse(markdown, { async: false }) as string;
+}
+
+/** Groups chats like ChatGPT's sidebar: Today, Yesterday, Previous 7 days, Older. */
+function groupLabel(updatedAt: string): string {
+	const startOfToday = new Date();
+	startOfToday.setHours(0, 0, 0, 0);
+	const days = (startOfToday.getTime() - new Date(updatedAt).getTime()) / 86_400_000;
+	if (days <= 0) return "Today";
+	if (days <= 1) return "Yesterday";
+	if (days <= 7) return "Previous 7 days";
+	return "Older";
 }
 
 function App() {
+	const [conversationId, setConversationId] = useState<string | null>(null);
 	const [messages, setMessages] = useState<ChatMessage[]>([]);
-	const [viewerHtml, setViewerHtml] = useState<string>(
-		"<p><em>Ask something in chat — this pane shows whatever the agent's last answer produced.</em></p>",
-	);
+	const [status, setStatus] = useState<string | null>(null);
+	const [viewerHtml, setViewerHtml] = useState<string>(EMPTY_VIEWER);
 	const [draft, setDraft] = useState("");
 	const [sending, setSending] = useState(false);
 	const [connectionStatus, setConnectionStatus] = useState<ConnectionStatus>("connected");
-	const sessionId = useRef(newSessionId());
+	const [chats, setChats] = useState<ConversationSummary[]>([]);
+	const [sidebarOpen, setSidebarOpen] = useState(false);
+	const chatLogRef = useRef<HTMLDivElement>(null);
+
+	async function refreshChats() {
+		try {
+			setChats(await listConversations());
+			setConnectionStatus("connected");
+		} catch {
+			setConnectionStatus("offline");
+		}
+	}
+
+	async function loadChat(id: string) {
+		try {
+			const chat = await openConversation(id);
+			setConversationId(chat.id);
+			setMessages(chat.messages);
+			const lastViewer = [...chat.messages].reverse().find((m) => m.viewer)?.viewer;
+			setViewerHtml(lastViewer ? renderMarkdown(lastViewer) : EMPTY_VIEWER);
+			localStorage.setItem(CURRENT_CHAT_KEY, chat.id);
+		} catch {
+			localStorage.removeItem(CURRENT_CHAT_KEY);
+			startNewChat();
+		}
+	}
+
+	function startNewChat() {
+		setConversationId(null);
+		setMessages([]);
+		setViewerHtml(EMPTY_VIEWER);
+		localStorage.removeItem(CURRENT_CHAT_KEY);
+	}
+
+	useEffect(() => {
+		void refreshChats();
+		const saved = localStorage.getItem(CURRENT_CHAT_KEY);
+		if (saved) void loadChat(saved);
+	}, []);
+
+	useEffect(() => {
+		chatLogRef.current?.scrollTo({ top: chatLogRef.current.scrollHeight });
+	}, [messages, status]);
 
 	async function sendMessage(message: string) {
 		if (!message || sending) return;
-
 		setSending(true);
-		setMessages((prev) => [...prev, { role: "user", text: message }]);
+		setMessages((prev) => [...prev, { role: "user", text: message }, { role: "assistant", text: "" }]);
+		setStatus("Thinking it through…");
 
-		let statusIndex = -1;
+		const appendToReply = (text: string) =>
+			setMessages((prev) => {
+				const next = [...prev];
+				const last = next[next.length - 1];
+				next[next.length - 1] = { ...last, text: last.text + text };
+				return next;
+			});
 
-		await streamChat(sessionId.current, message, {
-			onStatus: (text) => {
+		await streamChat(conversationId, message, {
+			onConversation: (id) => {
 				setConnectionStatus("connected");
-				setMessages((prev) => {
-					if (statusIndex === -1) {
-						statusIndex = prev.length;
-						return [...prev, { role: "status", text }];
-					}
-					const next = [...prev];
-					next[statusIndex] = { role: "status", text };
-					return next;
-				});
+				setConversationId(id);
+				localStorage.setItem(CURRENT_CHAT_KEY, id);
 			},
-			onViewer: (markdown) => {
-				setConnectionStatus("connected");
-				setViewerHtml(marked.parse(markdown, { async: false }) as string);
+			onStatus: (text) => setStatus(text),
+			onDelta: (text) => {
+				setStatus(null);
+				appendToReply(text);
 			},
-			onMessage: (text) => {
-				setConnectionStatus("connected");
-				setMessages((prev) => {
-					const next = statusIndex === -1 ? prev : prev.filter((_, i) => i !== statusIndex);
-					return [...next, { role: "assistant", text }];
-				});
-			},
+			onViewer: (markdown) => setViewerHtml(renderMarkdown(markdown)),
+			onTitle: () => void refreshChats(),
 			onError: (text) => {
 				setConnectionStatus("offline");
-				setMessages((prev) => [...prev, { role: "assistant", text: `⚠️ ${text}` }]);
+				appendToReply(`\n\n⚠️ ${text}`);
 			},
 		});
 
+		setStatus(null);
 		setSending(false);
+		void refreshChats();
 	}
 
 	function handleSend(event: React.FormEvent) {
@@ -97,69 +152,146 @@ function App() {
 	function handleViewerClick(event: React.MouseEvent<HTMLDivElement>) {
 		const link = (event.target as HTMLElement).closest("a");
 		if (!link) return;
-
-		const href = link.getAttribute("href") ?? "";
-		const match = href.match(/^app:(topic|lesson):(.+)$/);
+		const match = (link.getAttribute("href") ?? "").match(/^app:(topic|lesson):(.+)$/);
 		if (!match) return;
-
 		event.preventDefault();
 		const [, kind, id] = match;
 		void sendMessage(`Show me the ${kind} with id ${id}.`);
 	}
 
+	async function handleRename(chat: ConversationSummary) {
+		const title = window.prompt("Rename this chat", chat.title);
+		if (!title || !title.trim()) return;
+		await renameConversation(chat.id, title.trim());
+		void refreshChats();
+	}
+
+	async function handleDelete(chat: ConversationSummary) {
+		if (!window.confirm(`Delete "${chat.title}"? This can't be undone.`)) return;
+		await deleteConversation(chat.id);
+		if (chat.id === conversationId) startNewChat();
+		void refreshChats();
+	}
+
+	let lastGroup = "";
+
 	return (
 		<div className="app-shell">
 			<header className="app-header">
-				<span className="app-title">Teaching assistant</span>
+				<div className="header-left">
+					<button
+						type="button"
+						className="icon-button"
+						aria-label="Past chats"
+						onClick={() => setSidebarOpen((open) => !open)}
+					>
+						☰
+					</button>
+					<span className="app-title">Teaching assistant</span>
+				</div>
 				<span className={`connection-status connection-status-${connectionStatus}`}>
 					<span className="connection-dot" />
 					{connectionStatus === "connected" ? "Connected" : "Offline"}
 				</span>
 			</header>
 
-			<div className="app-panes">
-				<section className="pane pane-chat" aria-label="Chat">
-					<div className="chat-log">
-						{messages.map((message, index) => {
-							if (message.role === "status") {
-								return (
-									<div key={index} className="chat-status">
-										<span className="chat-status-dot" />
-										{message.text}
+			<div className="app-body">
+				{sidebarOpen && <div className="sidebar-backdrop" onClick={() => setSidebarOpen(false)} />}
+				<nav className={`sidebar ${sidebarOpen ? "sidebar-open" : ""}`} aria-label="Past chats">
+					<button
+						type="button"
+						className="new-chat-button"
+						onClick={() => {
+							startNewChat();
+							setSidebarOpen(false);
+						}}
+					>
+						+ New chat
+					</button>
+					<ul className="chat-list">
+						{chats.map((chat) => {
+							const group = groupLabel(chat.updatedAt);
+							const header = group !== lastGroup ? group : null;
+							lastGroup = group;
+							return (
+								<li key={chat.id}>
+									{header && <div className="chat-group">{header}</div>}
+									<div className={`chat-item ${chat.id === conversationId ? "chat-item-active" : ""}`}>
+										<button
+											type="button"
+											className="chat-item-title"
+											onClick={() => {
+												void loadChat(chat.id);
+												setSidebarOpen(false);
+											}}
+										>
+											{chat.title}
+										</button>
+										<button
+											type="button"
+											className="chat-item-action"
+											aria-label="Rename"
+											onClick={() => void handleRename(chat)}
+										>
+											✎
+										</button>
+										<button
+											type="button"
+											className="chat-item-action"
+											aria-label="Delete"
+											onClick={() => void handleDelete(chat)}
+										>
+											🗑
+										</button>
 									</div>
-								);
-							}
-							if (message.role === "user") {
-								return (
+								</li>
+							);
+						})}
+						{chats.length === 0 && <li className="chat-group">No past chats yet</li>}
+					</ul>
+				</nav>
+
+				<div className="app-panes">
+					<section className="pane pane-chat" aria-label="Chat">
+						<div className="chat-log" ref={chatLogRef}>
+							{messages.map((message, index) =>
+								message.role === "user" ? (
 									<div key={index} className="chat-bubble chat-bubble-user">
 										{message.text}
 									</div>
-								);
-							}
-							return (
-								<div key={index} className="chat-assistant-text">
-									{message.text}
+								) : message.text ? (
+									<div
+										key={index}
+										className="chat-assistant-text"
+										dangerouslySetInnerHTML={{ __html: renderMarkdown(message.text) }}
+									/>
+								) : null,
+							)}
+							{status && (
+								<div className="chat-status">
+									<span className="chat-status-dot" />
+									{status}
 								</div>
-							);
-						})}
-					</div>
-					<form className="chat-input" onSubmit={handleSend}>
-						<input
-							type="text"
-							value={draft}
-							onChange={(event) => setDraft(event.target.value)}
-							placeholder="Let's plan a rainforest topic for term 3..."
-							disabled={sending}
-						/>
-						<button type="submit" className="send-button" disabled={sending || !draft.trim()} aria-label="Send">
-							<SunflowerIcon />
-						</button>
-					</form>
-				</section>
+							)}
+						</div>
+						<form className="chat-input" onSubmit={handleSend}>
+							<input
+								type="text"
+								value={draft}
+								onChange={(event) => setDraft(event.target.value)}
+								placeholder="Let's plan a rainforest topic for term 3..."
+								disabled={sending}
+							/>
+							<button type="submit" className="send-button" disabled={sending || !draft.trim()} aria-label="Send">
+								<SunflowerIcon />
+							</button>
+						</form>
+					</section>
 
-				<section className="pane pane-viewer" aria-label="Viewer" onClick={handleViewerClick}>
-					<div dangerouslySetInnerHTML={{ __html: viewerHtml }} />
-				</section>
+					<section className="pane pane-viewer" aria-label="Viewer" onClick={handleViewerClick}>
+						<div dangerouslySetInnerHTML={{ __html: viewerHtml }} />
+					</section>
+				</div>
 			</div>
 		</div>
 	);

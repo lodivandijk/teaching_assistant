@@ -129,25 +129,30 @@ migrations, not `ddl-auto` changes.*
 
 ### Phase B — Chat quality
 
-- [ ] Save conversations and their messages in Postgres (new tables via
+- [x] Save conversations and their messages in Postgres (new tables via
       Flyway), replacing the in-memory `ConversationStore`. Stored blocks
       kept exactly as received, so web search results replay correctly.
-- [ ] Sidebar of past chats, like ChatGPT/Claude.ai: "New chat", past
+- [x] Sidebar of past chats, like ChatGPT/Claude.ai: "New chat", past
       chats newest first grouped by date, automatic short titles, rename,
       delete. A slide-over drawer on iPad/iPhone, can stay open on wide
       screens. Opening an old chat lets Jen read it and carry on.
-- [ ] Stream Claude's reply token by token over the existing SSE endpoint.
-- [ ] Turn thinking on; raise `MAX_TOKENS`; handle `stop_reason:
+- [x] Stream Claude's reply token by token over the existing SSE endpoint.
+- [x] Turn thinking on; raise `MAX_TOKENS`; handle `stop_reason:
       max_tokens` so a long lesson plan is never saved half-written.
-- [ ] Prompt caching on the fixed system prompt and tool list.
-- [ ] Shorten old viewer pages in replayed history to a one-line note
+- [x] Prompt caching on the fixed system prompt and tool list.
+- [x] Shorten old viewer pages in replayed history to a one-line note
       (e.g. "[showed calendar for week of 7 Dec]").
-- [ ] Per-request snapshot after the cached system prompt: today's date,
+- [x] Per-request snapshot after the cached system prompt: today's date,
       current academic year, active topics, this week's scheduled lessons.
-- [ ] Strengthen the system prompt with UK Year 4 teaching guidance and a
+- [x] Strengthen the system prompt with UK Year 4 teaching guidance and a
       standard lesson-plan structure.
-- [ ] Add Anthropic's `web_search` server tool (already in
-      `technical-spec.md` §5, never built).
+- [x] Add Anthropic's `web_search` server tool (already in
+      `technical-spec.md` §5, never built). Max 5 searches per turn.
+- [x] Also: model moved to `claude-sonnet-5-5` (override with
+      `ANTHROPIC_MODEL`); chat titles use `claude-haiku-5-5`. Verified
+      against the real API: multi-step setup turn, a follow-up in the same
+      chat that searched the web and saved a cited note, reopening the chat
+      after a restart, and the sidebar at desktop and iPad widths.
 
 ### Phase C — Calendar
 

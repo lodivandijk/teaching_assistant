@@ -12,7 +12,8 @@ final class ToolInput {
 
 	@SuppressWarnings("unchecked")
 	private ToolInput(JsonValue input) {
-		this.raw = (Map<String, JsonValue>) input.asObject().orElseThrow();
+		// A tool called with no arguments arrives with its input missing.
+		this.raw = (Map<String, JsonValue>) input.asObject().orElse(Map.of());
 	}
 
 	static ToolInput of(JsonValue input) {

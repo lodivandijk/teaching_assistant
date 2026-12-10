@@ -1,24 +1,67 @@
 /**
  * Manual SSE parsing over `fetch` (not `EventSource`, which can't send a
- * POST body) — see docs/technical-spec.md §1. The backend
- * (ChatController) emits `status` events per tool call, then a `viewer`
- * event (if a rendering tool ran this turn) and a final `message` event.
+ * POST body) — see docs/technical-spec.md §1. Every event's data is JSON
+ * (see ChatController): `conversation` first, then any mix of `status`,
+ * `delta` (reply text as Claude writes it) and `viewer`, then `title` for a
+ * new chat, then `done` or `error`.
  */
 
 export interface ChatStreamHandlers {
+	onConversation: (id: string, title: string) => void;
 	onStatus: (text: string) => void;
+	onDelta: (text: string) => void;
 	onViewer: (markdown: string) => void;
-	onMessage: (text: string) => void;
+	onTitle: (title: string) => void;
 	onError: (text: string) => void;
 }
 
-export async function streamChat(sessionId: string, message: string, handlers: ChatStreamHandlers): Promise<void> {
+export interface ConversationSummary {
+	id: string;
+	title: string;
+	updatedAt: string;
+}
+
+export interface TranscriptEntry {
+	role: "user" | "assistant";
+	text: string;
+	viewer: string | null;
+}
+
+export async function listConversations(): Promise<ConversationSummary[]> {
+	const response = await fetch("/api/conversations");
+	if (!response.ok) throw new Error(`Request failed (${response.status}).`);
+	return response.json();
+}
+
+export async function openConversation(id: string): Promise<{ id: string; title: string; messages: TranscriptEntry[] }> {
+	const response = await fetch(`/api/conversations/${id}`);
+	if (!response.ok) throw new Error(`Request failed (${response.status}).`);
+	return response.json();
+}
+
+export async function renameConversation(id: string, title: string): Promise<void> {
+	await fetch(`/api/conversations/${id}`, {
+		method: "PATCH",
+		headers: { "Content-Type": "application/json" },
+		body: JSON.stringify({ title }),
+	});
+}
+
+export async function deleteConversation(id: string): Promise<void> {
+	await fetch(`/api/conversations/${id}`, { method: "DELETE" });
+}
+
+export async function streamChat(
+	conversationId: string | null,
+	message: string,
+	handlers: ChatStreamHandlers,
+): Promise<void> {
 	let response: Response;
 	try {
 		response = await fetch("/api/chat/stream", {
 			method: "POST",
 			headers: { "Content-Type": "application/json" },
-			body: JSON.stringify({ sessionId, message }),
+			body: JSON.stringify({ conversationId, message }),
 		});
 	} catch (err) {
 		handlers.onError(`Could not reach the server: ${(err as Error).message}`);
@@ -33,6 +76,7 @@ export async function streamChat(sessionId: string, message: string, handlers: C
 	const reader = response.body.getReader();
 	const decoder = new TextDecoder();
 	let buffer = "";
+	let finished = false;
 
 	while (true) {
 		const { done, value } = await reader.read();
@@ -41,14 +85,18 @@ export async function streamChat(sessionId: string, message: string, handlers: C
 
 		let boundary = buffer.indexOf("\n\n");
 		while (boundary !== -1) {
-			dispatchEvent(buffer.slice(0, boundary), handlers);
+			if (dispatchEvent(buffer.slice(0, boundary), handlers)) finished = true;
 			buffer = buffer.slice(boundary + 2);
 			boundary = buffer.indexOf("\n\n");
 		}
 	}
+	if (!finished) {
+		handlers.onError("The connection dropped before the reply finished. Anything already done has been saved.");
+	}
 }
 
-function dispatchEvent(rawEvent: string, handlers: ChatStreamHandlers): void {
+/** @returns true when the event ends the turn (done or error). */
+function dispatchEvent(rawEvent: string, handlers: ChatStreamHandlers): boolean {
 	let eventName = "message";
 	const dataLines: string[] = [];
 
@@ -56,23 +104,33 @@ function dispatchEvent(rawEvent: string, handlers: ChatStreamHandlers): void {
 		if (line.startsWith("event:")) {
 			eventName = line.slice(6).trim();
 		} else if (line.startsWith("data:")) {
-			dataLines.push(line.slice(5).replace(/^ /, ""));
+			dataLines.push(line.slice(5));
 		}
 	}
+	if (dataLines.length === 0) return false;
 
-	const data = dataLines.join("\n");
+	const data = JSON.parse(dataLines.join("\n"));
 	switch (eventName) {
+		case "conversation":
+			handlers.onConversation(data.id, data.title);
+			return false;
 		case "status":
 			handlers.onStatus(data);
-			break;
+			return false;
+		case "delta":
+			handlers.onDelta(data);
+			return false;
 		case "viewer":
 			handlers.onViewer(data);
-			break;
-		case "message":
-			handlers.onMessage(data);
-			break;
+			return false;
+		case "title":
+			handlers.onTitle(data);
+			return false;
 		case "error":
 			handlers.onError(data);
-			break;
+			return true;
+		case "done":
+			return true;
 	}
+	return false;
 }
