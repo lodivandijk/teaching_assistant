@@ -469,11 +469,11 @@ no separate glossary or help UI; this is a behaviour, not a feature.
 
 ## 6. Deployment / runtime
 
-- **Home server**, Docker Compose running two containers: the Spring Boot
-  app and Postgres.
+- **Home server**, Docker Compose running the Spring Boot app (which also
+  serves the built client), Postgres, and a nightly backup job.
 - **Access**: Tailscale only. No public port exposure, no reverse proxy, no
   TLS certificate management — devices reach the app over the tailnet.
-- **Backups**: scheduled `pg_dump` plus an off-box copy. Destination
+- **Backups**: scheduled `pg_dump` (the compose `backup` service, nightly at 02:00 into `./backups`) plus an off-box copy (not yet set up). Destination
   (external drive vs. a cloud target) is not yet decided — doesn't block
   the initial build. Cached calendar images (`CalendarWeekRender.image`,
   §3) live in Postgres too, so they're covered by the same `pg_dump` without

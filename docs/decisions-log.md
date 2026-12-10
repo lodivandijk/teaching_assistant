@@ -244,3 +244,29 @@ Three implementation choices made along the way, beyond what was already settled
 Verified against real data via the chat endpoint: topic detail renders with correct chip/pill markup and colours, markdown sections (`## Objectives`, `## Lessons`) still parse correctly despite the surrounding raw HTML. Both `./gradlew compileJava` and the client's `tsc -b` pass clean.
 
 **Rationale:** Splitting the colour categories into one shared enum (rather than duplicating the mapping in both `timetable` and `curriculum`) was a small extra step beyond what the spec asked for, but avoids the two features' colour schemes drifting apart the first time one of them changes independently — worth the minor coupling between the two modules for a value used purely for display consistency.
+
+---
+
+### 2026-12-10 — Next phase scope after reviewing the prototype
+
+**Decision:** After walking through the prototype with Lodi, agreed the next phase (written up as Phases A–D in `prototype-checklist.md`):
+
+- **Everything stays in this app**, rather than Jen working in ChatGPT/Claude.ai or connecting Claude.ai to the app's data. The app gains what she uses those tools for: web search, PowerPoint decks, and saved chats.
+- **Direct Anthropic Java SDK stays; Spring AI later.** Richer context comes from code we write either way: a per-request snapshot (date, year, active topics, this week), saved history with old viewer pages shortened, and the existing tools. Spring AI is revisited when the asset library needs document search.
+- **Past chats in a sidebar**, like ChatGPT/Claude.ai, not one running conversation. Conversations are stored in Postgres.
+- **Calendar cells show subject and lesson title** once a lesson is scheduled (e.g. "Science: Habitats L2").
+- **Slot types are data Jen can change**, not a fixed enum in code, so a new subject (Music, History) needs no developer change.
+- **Decks are built by the server from a master `.pptx` template** stored by the app, which can be replaced at any time; every deck uses the current master.
+- **One container:** Spring Boot serves the built client. No separate client container.
+- **Flyway before any new tables.**
+- **Email delivery moves to Phase 2**, including the choice of sending service. **Functional testing approach is still to be discussed.**
+
+**Rationale:** What the app has that general chat tools don't is a lasting, structured record of Jen's year (timetable, objectives, delivery), which coverage and replanning depend on. Closing the gap on chat experience (search, decks, history, streaming, thinking) is cheaper than giving that up. Editable slot types and a replaceable deck master both keep routine school changes in Jen's hands instead of needing a code change.
+
+---
+
+### 2026-12-10 — Phase A: Flyway baseline, one container, nightly backups
+
+**Decision:** Flyway now owns the schema. `V1__baseline.sql` reproduces exactly what `ddl-auto` had been creating from the `core` entities, and `ddl-auto` is now `validate`. `baseline-on-migrate` marks an existing `ddl-auto` database as V1 instead of failing, so the home server's data carries over untouched. The client is built inside the backend image (multi-stage Dockerfile, build context moved to the repo root) and served by Spring Boot, so there's still a single `app` container. Backups run as a third compose service on the stock `postgres:16-alpine` image: `pg_dump` at 02:00 Europe/London into `./backups`, 14 days kept.
+
+**Rationale:** Baseline-on-migrate avoids a manual migration step on the server. Reusing the Postgres image for backups needs no new image or host cron, and keeps `pg_dump` the same version as the server. The off-box copy is left open, since its destination (external drive vs. cloud) is still undecided per `technical-spec.md` §6.

@@ -14,9 +14,10 @@ Spring Boot (Java 21), Postgres, the raw Anthropic Java SDK. See
    psql -d postgres -c "CREATE DATABASE teaching_assistant OWNER teaching_assistant;"
    ```
 
-2. **API key** — set `ANTHROPIC_API_KEY` (see `../.env.example`). `ddl-auto: update`
-   creates the schema automatically on first run — no migration step yet
-   (see the note in `application.yml`).
+2. **API key** — set `ANTHROPIC_API_KEY` (see `../.env.example`). Flyway
+   creates the schema on first run from `src/main/resources/db/migration`;
+   Hibernate only validates it (`ddl-auto: validate`). Schema changes go in
+   a new `V<n>__description.sql` file.
 
 3. **Run**:
 
@@ -32,6 +33,6 @@ Spring Boot (Java 21), Postgres, the raw Anthropic Java SDK. See
 
 Prototype: the `curriculum` module and the `agent` module's manual
 Claude tool-use loop are real and working end-to-end (chat → creates/links
-topics, objectives, and lessons → renders them back). `timetable`,
-`events`, `assets`, and `delivery` are still empty packages — see
-`docs/technical-spec.md` §7 for what's left.
+topics, objectives, and lessons → renders them back), and so is
+`timetable`. `events`, `assets`, and `delivery` are still empty packages —
+see `docs/prototype-checklist.md` for the current plan.

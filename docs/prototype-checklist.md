@@ -21,9 +21,9 @@ pre-work snapshot preserved in git history if needed.*
   chat endpoint, and in-memory (not persisted) conversation history.
 - `client/App.tsx` is a real chat + viewer shell, not a placeholder —
   streams the SSE endpoint and renders markdown with tappable shortcuts.
-- Still true, unchanged from the original snapshot: no migration tool
-  (still `ddl-auto: update`), `docker-compose.yml` still has no `client`
-  service.
+- Flyway owns the schema, and one `app` container serves both the client
+  and the API, with a nightly `backup` service (Phase A of the next phase
+  plan below, done 2026-12-10).
 
 ## Phase 0 — Plumbing that everything else depends on
 
@@ -45,8 +45,7 @@ Nothing below this is useful until these exist:
       handling done (in-memory only — see "Deliberately deferred").
 - [x] One controller exposing the chat endpoint over SSE
       (`ChatController`, `/api/chat/stream`).
-- [ ] Real migration tool (Flyway) — still on `ddl-auto: update`. Not
-      done this pass; flagged as the most overdue remaining item.
+- [x] Real migration tool (Flyway) — done 2026-12-10, see Phase A below.
 
 ## Phase 1 — Thin vertical slice of tools
 
@@ -81,11 +80,10 @@ subset, now built and verified against the real API (see Phase 4):
 
 ## Phase 3 — Deployment closes the loop
 
-- [ ] Add a `client` service to `docker-compose.yml` (needs a
-      `client/Dockerfile` — doesn't exist yet). Not done this pass.
-- [ ] Confirm `docker compose up -d --build` boots cleanly end to end.
-      Not done this pass — verified via `./gradlew bootRun` + `npm run dev`
-      locally instead (see Phase 4).
+- [x] Client in Docker Compose — done 2026-12-10 as part of the `app`
+      image instead of a separate service (see Phase A below).
+- [x] Confirm `docker compose up -d --build` boots cleanly end to end —
+      done 2026-12-10 (Phase A below).
 
 ## Phase 4 — Prove it
 
@@ -102,6 +100,93 @@ subset, now built and verified against the real API (see Phase 4):
 - [ ] Basic automated coverage for the tool-calling loop and the
       repository/service layer. Not done this pass — the manual smoke
       tests above are the only verification so far.
+
+## Next phase plan (agreed 2026-12-10)
+
+*From a review of the working prototype with Lodi. Decisions behind it are
+in `decisions-log.md` (2026-12-10). Phases run in order: A comes first
+because every later phase adds tables, and those should be Flyway
+migrations, not `ddl-auto` changes.*
+
+### Phase A — Foundations
+
+- [x] Flyway: a `V1` baseline migration matching the current schema;
+      switch `ddl-auto` to `validate`. Existing `ddl-auto` databases are
+      marked as V1 on first start (`baseline-on-migrate`), not recreated.
+      Verified on both an existing and an empty database.
+- [x] One container: multi-stage `backend/Dockerfile` builds the React
+      client and Spring Boot serves it as static files. No separate
+      client container, no nginx. Build context is now the repo root.
+- [x] Confirm `docker compose up -d --build` boots cleanly end to end.
+      Verified from a fresh volume: migration ran, UI and PWA files
+      served on :8080, and a real chat turn ran six tools and rendered
+      the topic.
+- [x] Nightly `pg_dump` backup of the database (product-spec §6): a
+      `backup` compose service, 02:00 Europe/London, 14 days kept in
+      `./backups`. A dump was restored into a scratch database and
+      checked. **Off-box copy still open**: destination undecided (§6).
+- [x] Rewrite `README.md`: it still describes a spec-only project.
+
+### Phase B — Chat quality
+
+- [ ] Save conversations and their messages in Postgres (new tables via
+      Flyway), replacing the in-memory `ConversationStore`. Stored blocks
+      kept exactly as received, so web search results replay correctly.
+- [ ] Sidebar of past chats, like ChatGPT/Claude.ai: "New chat", past
+      chats newest first grouped by date, automatic short titles, rename,
+      delete. A slide-over drawer on iPad/iPhone, can stay open on wide
+      screens. Opening an old chat lets Jen read it and carry on.
+- [ ] Stream Claude's reply token by token over the existing SSE endpoint.
+- [ ] Turn thinking on; raise `MAX_TOKENS`; handle `stop_reason:
+      max_tokens` so a long lesson plan is never saved half-written.
+- [ ] Prompt caching on the fixed system prompt and tool list.
+- [ ] Shorten old viewer pages in replayed history to a one-line note
+      (e.g. "[showed calendar for week of 7 Dec]").
+- [ ] Per-request snapshot after the cached system prompt: today's date,
+      current academic year, active topics, this week's scheduled lessons.
+- [ ] Strengthen the system prompt with UK Year 4 teaching guidance and a
+      standard lesson-plan structure.
+- [ ] Add Anthropic's `web_search` server tool (already in
+      `technical-spec.md` §5, never built).
+
+### Phase C — Calendar
+
+- [ ] Slot types become data Jen can change through the chat (add Music,
+      give History its own slot, rename, recolour by category), replacing
+      the fixed `SlotType` enum. Each type carries its category, so the
+      calendar and objective-chip colours keep coming from one place.
+      Migration converts existing template slots and slots.
+- [ ] `schedule_lesson` tool sets `Lesson.slot`; the calendar cell shows
+      subject and title, e.g. "Science: Habitats L2".
+- [ ] Fix the week grid for periods that run long (Monday's 1:50–3:00
+      Science spans the 1:50 and 2:30 rows instead of getting its own).
+- [ ] Show holidays and INSET days by name, not as blank columns.
+- [ ] `generate_slots_for_year` safe to repeat (no duplicate slots).
+- [ ] Adding a holiday after generation removes that range's slots, and
+      says which scheduled lessons it displaced.
+- [ ] Apply a timetable change from a chosen date onwards.
+- [ ] A way to look up the saved timetable template again.
+- [ ] Mid-week tools from §5: `cancel_slot`, `reschedule_lesson`,
+      `query_available_slots`, `get_remaining_capacity`,
+      `unlink_lesson_objective`.
+
+### Phase D — Lesson decks
+
+- [ ] A master deck template (`.pptx`) stored by the app, which Jen can
+      replace with a new version at any time; every deck is built from
+      whichever master is current.
+- [ ] Claude writes slide content as structured data; the server builds
+      the `.pptx` from the master with Apache POI and stores it against
+      the lesson.
+- [ ] Deck shown and downloadable from the lesson's viewer page.
+
+### Not in this phase
+
+- Emailing lesson packs: Phase 2, including the choice of email service.
+- Automated/functional tests: approach to be discussed before building.
+- Spring AI: revisit later, when the asset library needs document search.
+- Still deferred: events/trips, asset library, `clone_year`, cached
+  calendar image.
 
 ## Deliberately deferred past "prototype"
 

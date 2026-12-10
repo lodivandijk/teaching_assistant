@@ -26,3 +26,6 @@ client/.vite/
 
 # OS
 .DS_Store
+
+# Database backups (docker-compose backup service)
+backups/

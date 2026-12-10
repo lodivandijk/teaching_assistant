@@ -1,0 +1,9 @@
+.git
+.amp
+.env
+.env.*
+docs
+**/node_modules
+client/dist
+backend/build
+backend/.gradle

@@ -9,10 +9,16 @@ spring:
 
   jpa:
     hibernate:
-      # `validate` once a real migration tool (e.g. Flyway) owns the schema.
-      # `update` is fine for this early scaffold stage only.
-      ddl-auto: update
+      # Flyway owns the schema (src/main/resources/db/migration). Hibernate
+      # only checks that the entities match it, and refuses to start if not.
+      ddl-auto: validate
     open-in-view: false
+
+  flyway:
+    # A database created earlier by ddl-auto has the V1 tables but no Flyway
+    # history: mark it as V1 instead of failing, then apply V2 onwards.
+    baseline-on-migrate: true
+    baseline-version: 1
 
 server:
   port: ${SERVER_PORT:8080}
