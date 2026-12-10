@@ -418,3 +418,14 @@ body {
 		border-bottom: 1px solid var(--border);
 	}
 }
+
+/* Calendar grid: fit five days into the viewer pane. */
+.pane-viewer table {
+	font-size: 0.8rem;
+	table-layout: fixed;
+}
+
+.pane-viewer td,
+.pane-viewer th {
+	overflow-wrap: anywhere;
+}

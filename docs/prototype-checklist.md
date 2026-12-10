@@ -156,24 +156,35 @@ migrations, not `ddl-auto` changes.*
 
 ### Phase C — Calendar
 
-- [ ] Slot types become data Jen can change through the chat (add Music,
+- [x] Slot types become data Jen can change through the chat (add Music,
       give History its own slot, rename, recolour by category), replacing
       the fixed `SlotType` enum. Each type carries its category, so the
       calendar and objective-chip colours keep coming from one place.
       Migration converts existing template slots and slots.
-- [ ] `schedule_lesson` tool sets `Lesson.slot`; the calendar cell shows
+- [x] `schedule_lesson` tool sets `Lesson.slot`; the calendar cell shows
       subject and title, e.g. "Science: Habitats L2".
-- [ ] Fix the week grid for periods that run long (Monday's 1:50–3:00
+- [x] Fix the week grid for periods that run long (Monday's 1:50–3:00
       Science spans the 1:50 and 2:30 rows instead of getting its own).
-- [ ] Show holidays and INSET days by name, not as blank columns.
-- [ ] `generate_slots_for_year` safe to repeat (no duplicate slots).
-- [ ] Adding a holiday after generation removes that range's slots, and
+- [x] Show holidays and INSET days by name, not as blank columns.
+- [x] `generate_slots_for_year` safe to repeat (no duplicate slots).
+- [x] Adding a holiday after generation removes that range's slots, and
       says which scheduled lessons it displaced.
-- [ ] Apply a timetable change from a chosen date onwards.
-- [ ] A way to look up the saved timetable template again.
-- [ ] Mid-week tools from §5: `cancel_slot`, `reschedule_lesson`,
+- [x] Apply a timetable change from a chosen date onwards.
+- [x] A way to look up the saved timetable template again.
+- [x] Mid-week tools from §5: `cancel_slot`, `reschedule_lesson`,
       `query_available_slots`, `get_remaining_capacity`,
       `unlink_lesson_objective`.
+- [x] Also: `get_topic_objectives` (ids for topics made in an earlier
+      chat), `unschedule_lesson`, one transaction per tool call. Verified
+      through real chats: Jen's timetable set up from one message, INSET
+      day and half term added, a lesson scheduled and linked, and the
+      weeks of 4 and 11 January rendered correctly in the browser.
+
+### Phase E — Phone layout
+
+- [ ] A layout for iPhone: chat full screen, the viewer opening as a
+      sheet when there's something to show, the calendar readable at
+      phone width. Done last, once Phase D's deck screen exists.
 
 ### Phase D — Lesson decks
 

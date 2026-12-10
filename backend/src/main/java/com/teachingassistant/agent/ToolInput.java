@@ -2,6 +2,7 @@ package com.teachingassistant.agent;
 
 import com.anthropic.core.JsonValue;
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.util.Map;
 import java.util.UUID;
 
@@ -49,6 +50,11 @@ final class ToolInput {
 	LocalDate optDate(String key) {
 		String value = optString(key);
 		return value == null ? null : LocalDate.parse(value);
+	}
+
+	LocalTime optTime(String key) {
+		String value = optString(key);
+		return value == null ? null : LocalTime.parse(value);
 	}
 
 	/** Raw access for fields needing custom parsing (e.g. arrays) beyond the typed helpers above. */

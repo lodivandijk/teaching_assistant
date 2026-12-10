@@ -21,21 +21,10 @@ public enum SubjectCategory {
 		this.color = color;
 	}
 
-	public static SubjectCategory fromSlotType(SlotType slotType) {
-		return switch (slotType) {
-			case MATHS, ENGLISH, SCIENCE -> CORE;
-			case TOPIC -> TOPIC;
-			case PE, FRENCH, RE, COMPUTING, ART -> SPECIALS;
-			case REGISTRATION, WORSHIP, WHOLE_CLASS_READING, SPELLING, BREAK, LUNCHTIME, ACCELERATED_READER ->
-					ROUTINE;
-		};
-	}
-
 	/**
-	 * Subjects are Jen's own free-text names (see {@link Subject}), not
-	 * constrained to {@link SlotType}'s enum — so this matches by name for
-	 * the handful of fixed categories and falls back to {@code TOPIC} for
-	 * anything else (Geography, History, etc.), since cross-cutting subjects
+	 * Fallback for a subject name with no matching {@link SlotType} (the
+	 * slot type's own category is used when one exists): matches the
+	 * usual names and falls back to {@code TOPIC} for anything else (Geography, History, etc.), since cross-cutting subjects
 	 * are most often taught in Topic-type slots rather than having one of
 	 * their own.
 	 */

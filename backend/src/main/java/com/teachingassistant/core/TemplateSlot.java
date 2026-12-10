@@ -47,7 +47,7 @@ public class TemplateSlot {
 	@Column(nullable = false)
 	private LocalTime endTime;
 
-	@Enumerated(EnumType.STRING)
-	@Column(nullable = false)
+	@ManyToOne(optional = false)
+	@JoinColumn(name = "slot_type_id", nullable = false)
 	private SlotType slotType;
 }

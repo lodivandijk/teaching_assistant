@@ -9,6 +9,8 @@ import com.teachingassistant.core.LessonObjective;
 import com.teachingassistant.core.LessonObjectiveRepository;
 import com.teachingassistant.core.LessonRepository;
 import com.teachingassistant.core.ObjectiveStatus;
+import com.teachingassistant.core.SlotType;
+import com.teachingassistant.core.SlotTypeRepository;
 import com.teachingassistant.core.Subject;
 import com.teachingassistant.core.SubjectCategory;
 import com.teachingassistant.core.SubjectRepository;
@@ -47,6 +49,7 @@ public class CurriculumService {
 	private final TopicObjectiveRepository topicObjectiveRepository;
 	private final LessonRepository lessonRepository;
 	private final LessonObjectiveRepository lessonObjectiveRepository;
+	private final SlotTypeRepository slotTypeRepository;
 
 	// ---- Academic year & subject -------------------------------------
 
@@ -188,6 +191,21 @@ public class CurriculumService {
 		return lessonObjectiveRepository.save(link);
 	}
 
+	@Transactional(readOnly = true)
+	public List<Lesson> lessonsCovering(UUID topicObjectiveId) {
+		return lessonObjectiveRepository.findByTopicObjectiveId(topicObjectiveId).stream()
+				.map(LessonObjective::getLesson)
+				.toList();
+	}
+
+	public void unlinkLessonObjective(UUID lessonId, UUID topicObjectiveId) {
+		List<LessonObjective> links = lessonObjectiveRepository.findByLessonIdAndTopicObjectiveId(lessonId, topicObjectiveId);
+		if (links.isEmpty()) {
+			throw new IllegalArgumentException("That lesson isn't linked to that objective.");
+		}
+		lessonObjectiveRepository.deleteAll(links);
+	}
+
 	// ---- Rendering (documents for the viewer pane) ------------------------
 	//
 	// Structural chrome (eyebrow/title/meta/summary, objective rows, tappable
@@ -306,6 +324,12 @@ public class CurriculumService {
 				.append("\">")
 				.append(lesson.getTopic().getTitle())
 				.append("</a></p>\n\n");
+		html.append("<p class=\"doc-meta\">")
+				.append(lesson.getSlot() == null
+						? "Not scheduled yet"
+						: "Scheduled " + lesson.getSlot().getDate().format(java.time.format.DateTimeFormatter.ofPattern("EEEE d MMMM"))
+								+ ", " + lesson.getSlot().getStartTime() + "–" + lesson.getSlot().getEndTime())
+				.append("</p>\n\n");
 		if (lesson.getDescription() != null && !lesson.getDescription().isBlank()) {
 			html.append("<p class=\"doc-summary\">").append(lesson.getDescription()).append("</p>\n\n");
 		}
@@ -324,7 +348,11 @@ public class CurriculumService {
 	}
 
 	private String subjectChipHtml(String subjectName) {
-		SubjectCategory category = SubjectCategory.fromSubjectName(subjectName);
+		// A slot type with the same name (e.g. "Science") sets the colour, so
+		// chips follow Jen's edits; otherwise fall back to the usual names.
+		SubjectCategory category = slotTypeRepository.findByNameIgnoreCase(subjectName.strip())
+				.map(SlotType::getCategory)
+				.orElse(SubjectCategory.fromSubjectName(subjectName));
 		return "<span class=\"subject-chip\" style=\"background:" + category.color + ";color:#1a1a1a\">"
 				+ subjectName + "</span>";
 	}

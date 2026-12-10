@@ -8,7 +8,10 @@ import com.teachingassistant.core.Lesson;
 import com.teachingassistant.core.LessonObjective;
 import com.teachingassistant.core.ObjectiveStatus;
 import com.teachingassistant.core.Holiday;
+import com.teachingassistant.core.Slot;
 import com.teachingassistant.core.SlotType;
+import com.teachingassistant.core.SubjectCategory;
+import com.teachingassistant.core.TemplateSlot;
 import com.teachingassistant.core.Subject;
 import com.teachingassistant.core.TimetableTemplate;
 import com.teachingassistant.core.Topic;
@@ -18,11 +21,14 @@ import com.teachingassistant.timetable.TimetableService;
 import java.time.DayOfWeek;
 import java.time.LocalTime;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Dispatches a named tool call (from a {@code tool_use} block) to the
@@ -40,7 +46,12 @@ class ToolDispatcher {
 	private final TimetableService timetableService;
 	private final ObjectMapper objectMapper;
 
-	/** @return the tool_result content, or throws — the caller marks the result is_error. */
+	/**
+	 * @return the tool_result content, or throws — the caller marks the result is_error.
+	 * One transaction per tool call, so results can read related data (a
+	 * topic's objectives, a lesson's slot) and a failed call changes nothing.
+	 */
+	@Transactional
 	String dispatch(String toolName, JsonValue rawInput) {
 		ToolInput in = ToolInput.of(rawInput);
 
@@ -54,17 +65,112 @@ class ToolDispatcher {
 						"slotCount", String.valueOf(template.getSlots().size())));
 			}
 			case "generate_slots_for_year" -> {
-				int count = timetableService.generateSlotsForYear(
-						in.requireUuid("academicYearId"), in.requireUuid("templateId"));
-				yield json(Map.of("slotsCreated", String.valueOf(count)));
+				TimetableService.GenerationResult result = timetableService.generateSlotsForYear(
+						in.requireUuid("academicYearId"), in.requireUuid("templateId"), in.optDate("fromDate"));
+				yield json(Map.of(
+						"slotsCreated", String.valueOf(result.created()),
+						"unusedSlotsReplaced", String.valueOf(result.removed()),
+						"slotsKeptBecauseTheyHoldLessons", String.valueOf(result.keptWithLessons())));
 			}
 			case "add_holiday" -> {
-				Holiday holiday = timetableService.addHoliday(
+				TimetableService.HolidayResult result = timetableService.addHoliday(
 						in.requireUuid("academicYearId"),
 						in.requireString("label"),
 						in.requireDate("startDate"),
 						in.requireDate("endDate"));
-				yield json(Map.of("id", holiday.getId().toString(), "label", holiday.getLabel()));
+				yield json(Map.of(
+						"id", result.holiday().getId().toString(),
+						"label", result.holiday().getLabel(),
+						"slotsRemoved", String.valueOf(result.slotsRemoved()),
+						"lessonsNowUnscheduled", result.displacedLessons().stream()
+								.map(l -> l.getTitle() + " (id " + l.getId() + ")")
+								.collect(Collectors.joining("; "))));
+			}
+			case "list_slot_types" -> json(timetableService.listSlotTypes().stream()
+					.map(t -> Map.of("name", t.getName(), "category", t.getCategory().name()))
+					.toList());
+			case "add_slot_type" -> {
+				SlotType type = timetableService.addSlotType(
+						in.requireString("name"), SubjectCategory.valueOf(in.requireString("category")));
+				yield json(Map.of("name", type.getName(), "category", type.getCategory().name()));
+			}
+			case "update_slot_type" -> {
+				String category = in.optString("category");
+				SlotType type = timetableService.updateSlotType(
+						in.requireString("name"),
+						in.optString("newName"),
+						category == null ? null : SubjectCategory.valueOf(category));
+				yield json(Map.of("name", type.getName(), "category", type.getCategory().name()));
+			}
+			case "get_timetable_template" -> {
+				TimetableTemplate template = timetableService.getCurrentTemplate();
+				yield template == null
+						? json(Map.of("exists", "false"))
+						: json(Map.of(
+								"id", template.getId(),
+								"label", template.getLabel(),
+								"slots", template.getSlots().stream()
+										.sorted(Comparator.comparing(TemplateSlot::getDayOfWeek)
+												.thenComparing(TemplateSlot::getStartTime))
+										.map(t -> t.getDayOfWeek() + " " + t.getStartTime() + "-" + t.getEndTime()
+												+ " " + t.getSlotType().getName())
+										.toList()));
+			}
+			case "schedule_lesson" -> {
+				Slot slot = timetableService.resolveSlot(in.optUuid("slotId"), in.optDate("date"), in.optTime("startTime"));
+				Lesson lesson = timetableService.scheduleLesson(in.requireUuid("lessonId"), slot);
+				yield json(Map.of("lesson", lesson.getTitle(), "scheduledFor", describe(slot)));
+			}
+			case "reschedule_lesson" -> {
+				Slot slot = timetableService.resolveSlot(in.optUuid("slotId"), in.optDate("date"), in.optTime("startTime"));
+				Lesson lesson = timetableService.scheduleLesson(in.requireUuid("lessonId"), slot);
+				yield json(Map.of("lesson", lesson.getTitle(), "movedTo", describe(slot)));
+			}
+			case "unschedule_lesson" -> {
+				Lesson lesson = timetableService.unscheduleLesson(in.requireUuid("lessonId"));
+				yield json(Map.of("lesson", lesson.getTitle(), "scheduled", "false"));
+			}
+			case "cancel_slot" -> {
+				Slot slot = timetableService.resolveSlot(in.optUuid("slotId"), in.optDate("date"), in.optTime("startTime"));
+				TimetableService.CancelResult result = timetableService.cancelSlot(slot);
+				Lesson displaced = result.displacedLesson();
+				yield json(Map.of(
+						"cancelled", describe(slot),
+						"lessonNowUnscheduled", displaced == null ? "none"
+								: displaced.getTitle() + " (id " + displaced.getId() + ")"));
+			}
+			case "query_available_slots" -> json(timetableService
+					.queryAvailableSlots(in.optString("slotType"), in.requireDate("from"), in.requireDate("to"))
+					.stream()
+					.map(s -> Map.of("slotId", s.getId().toString(), "when", describe(s)))
+					.toList());
+			case "get_remaining_capacity" -> json(timetableService.getRemainingCapacity(
+					in.optString("slotType"), in.requireDate("from"), in.requireDate("to")));
+			case "get_topic_objectives" -> {
+				Topic topic = curriculumService.getTopic(in.requireUuid("topicId"));
+				yield json(Map.of(
+						"topic", topic.getTitle(),
+						"objectives", topic.getObjectives().stream()
+								.map(to -> Map.of(
+										"topicObjectiveId", to.getId().toString(),
+										"subject", to.getObjective().getSubject().getName(),
+										"description", to.getObjective().getDescription(),
+										"status", to.getStatus().name(),
+										"lessons", curriculumService.lessonsCovering(to.getId()).stream()
+												.map(l -> l.getTitle() + " (id " + l.getId() + ")")
+												.toList()))
+								.toList(),
+						"lessons", topic.getLessons().stream()
+								.map(l -> Map.of(
+										"lessonId", l.getId().toString(),
+										"title", l.getTitle(),
+										"subject", l.getSubject(),
+										"scheduled", l.getSlot() == null ? "no" : describe(l.getSlot())))
+								.toList()));
+			}
+			case "unlink_lesson_objective" -> {
+				curriculumService.unlinkLessonObjective(in.requireUuid("lessonId"), in.requireUuid("topicObjectiveId"));
+				yield json(Map.of("unlinked", "true"));
 			}
 			case "render_week_calendar" -> timetableService.renderWeekCalendarMarkdown(in.requireDate("weekStart"));
 			case "create_academic_year" -> {
@@ -189,14 +295,19 @@ class ToolDispatcher {
 					DayOfWeek.valueOf(obj.get("dayOfWeek").asStringOrThrow()),
 					LocalTime.parse(obj.get("startTime").asStringOrThrow()),
 					LocalTime.parse(obj.get("endTime").asStringOrThrow()),
-					SlotType.valueOf(obj.get("slotType").asStringOrThrow())));
+					obj.get("slotType").asStringOrThrow()));
 		}
 		return result;
 	}
 
-	private String json(Map<String, String> fields) {
+	private static String describe(Slot slot) {
+		return slot.getDate().getDayOfWeek().toString().substring(0, 3) + " " + slot.getDate() + " "
+				+ slot.getStartTime() + "-" + slot.getEndTime() + " (" + slot.getSlotType().getName() + ")";
+	}
+
+	private String json(Object fields) {
 		try {
-			return objectMapper.writeValueAsString(new LinkedHashMap<>(fields));
+			return objectMapper.writeValueAsString(fields instanceof Map<?, ?> m ? new LinkedHashMap<>(m) : fields);
 		} catch (Exception e) {
 			throw new IllegalStateException("Failed to serialize tool result", e);
 		}

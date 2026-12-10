@@ -8,6 +8,7 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -37,6 +38,10 @@ public class TimetableTemplate {
 
 	@Column(nullable = false)
 	private String label;
+
+	/** Set by the database; the newest template is the current one. */
+	@Column(name = "created_at", insertable = false, updatable = false)
+	private Instant createdAt;
 
 	@Builder.Default
 	@OneToMany(mappedBy = "template", cascade = CascadeType.ALL, orphanRemoval = true)
