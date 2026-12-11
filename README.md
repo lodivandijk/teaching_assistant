@@ -45,6 +45,23 @@ docs/       Specs, decisions log, checklist, sample schemes of work
      (Europe/London) and keeps 14 days.
 3. Open `http://<server's tailscale name>:8080` on the iPad.
 
+### On the Mac (current home server)
+
+The app runs on the Mac for now, because the Raspberry Pi doesn't have
+enough disk space (see "Raspberry Pi" below for the later move).
+
+- Use a separate clone just for running the app, such as
+  `~/apps/teaching-assistant`, so work in progress never goes live. To
+  deploy, run `git pull && docker compose up -d --build` in that clone.
+  The database and `./backups` stay.
+- Docker Desktop must start at login (Settings → General → "Start Docker
+  Desktop when you sign in"). The containers then restart on their own.
+- The Mac must stay awake while plugged in, or the iPad can't reach it:
+  `sudo pmset -c sleep 0`.
+- The iPad uses the Mac's Tailscale IP (`tailscale ip -4`), for example
+  `http://100.x.y.z:8080`. Docker also publishes port 8080 on the home
+  Wi-Fi, unlike on a tailnet-only server.
+
 The database schema is owned by Flyway. Migrations run automatically when
 the app starts, and Hibernate only validates that the entities match. To
 change the schema, add a new `V<n>__description.sql` file; never edit one
