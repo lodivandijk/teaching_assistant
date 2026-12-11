@@ -347,3 +347,11 @@ Verified against real data via the chat endpoint: topic detail renders with corr
 **Decision:** The week calendar is now rounded tiles with small gaps between them instead of a grid of grey lines. Day headers show the weekday small and the date large, and today's column is highlighted in the app's purple. Times sit quietly down the side, routine slots (registration, break, lunch) are faded, and events are amber tiles. Tile colours still come from the server's subject categories. All other styling moved from inline styles to the client's `.cal` classes.
 
 **Rationale:** Lodi asked for a calendar that looks more modern with softer edges. Faded routine slots make the lessons stand out, which is what Jen scans for. Keeping layout in CSS means later look changes need no server change.
+
+---
+
+### 2026-12-11 — Adjustable divider between chat and viewer
+
+**Decision:** On iPad and desktop, Jen can drag the bar between the chat and the viewer to give either side more room, from 25% to 75% of the width. Each device remembers its own setting, double-clicking the bar puts it back in the middle, and the arrow keys move it too. When the viewer is narrow, the calendar scrolls sideways instead of squeezing. Phones keep the full-screen viewer sheet and have no bar.
+
+**Rationale:** Lodi asked for it. Planning a lesson needs a wide chat, and checking the week needs a wide calendar. The 25% and 75% limits stop either side from disappearing.

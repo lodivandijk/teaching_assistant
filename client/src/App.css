@@ -235,9 +235,70 @@ body {
 }
 
 .pane-chat {
-	border-right: 1px solid var(--border);
+	flex: 0 0 var(--chat-width, 50%);
+	box-sizing: border-box;
 	display: flex;
 	flex-direction: column;
+}
+
+.pane-viewer {
+	min-width: 0;
+}
+
+/* The bar between chat and viewer: drag it (or use the arrow keys) to
+   resize; double-click puts it back in the middle. */
+.pane-divider {
+	position: relative;
+	flex: 0 0 9px;
+	margin: 0 -4px;
+	z-index: 1;
+	cursor: col-resize;
+	touch-action: none;
+	display: flex;
+	justify-content: center;
+	align-items: center;
+	outline: none;
+}
+
+.pane-divider::before {
+	content: "";
+	width: 1px;
+	align-self: stretch;
+	background: var(--border);
+	transition: background 0.15s, width 0.15s;
+}
+
+.pane-divider::after {
+	content: "";
+	position: absolute;
+	width: 6px;
+	height: 40px;
+	border-radius: 3px;
+	background: var(--border);
+	transition: background 0.15s;
+}
+
+.pane-divider:hover::before,
+.pane-divider:focus-visible::before,
+.pane-divider-dragging::before {
+	width: 3px;
+	background: var(--accent);
+}
+
+.pane-divider:hover::after,
+.pane-divider:focus-visible::after,
+.pane-divider-dragging::after {
+	background: var(--accent);
+}
+
+/* No text selection or link hover while dragging. */
+.app-panes-resizing {
+	user-select: none;
+	cursor: col-resize;
+}
+
+.app-panes-resizing .pane {
+	pointer-events: none;
 }
 
 /* ---- Chat log -------------------------------------------------------- */
@@ -437,8 +498,16 @@ body {
 /* ---- Week calendar (TimetableService.renderWeekCalendarMarkdown) ----
    Rounded tiles with gaps instead of grid lines. Tile colours come from
    the server (SubjectCategory); everything else is here. */
+/* A narrow viewer (divider dragged right, or a phone) scrolls the
+   calendar sideways rather than breaking words. */
+.calendar-scroll {
+	overflow-x: auto;
+	-webkit-overflow-scrolling: touch;
+}
+
 .cal {
 	width: 100%;
+	min-width: 560px;
 	table-layout: fixed;
 	border-collapse: separate;
 	border-spacing: 4px;
@@ -453,7 +522,7 @@ body {
 	padding: 6px 8px;
 	vertical-align: top;
 	text-align: left;
-	overflow-wrap: anywhere;
+	overflow-wrap: break-word;
 }
 
 .cal thead th {
@@ -625,6 +694,12 @@ body {
 	display: none;
 }
 
+@media (max-width: 700px) {
+	.pane-divider {
+		display: none;
+	}
+}
+
 /* ---- Phone layout ---------------------------------------------------
    The chat fills the screen. The viewer is a full-screen sheet that
    slides up when the assistant shows something, closed with "Done" and
@@ -640,7 +715,7 @@ body {
 	}
 
 	.pane-chat {
-		border-right: none;
+		flex: 1;
 		padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
 	}
 
@@ -705,12 +780,6 @@ body {
 
 	.connection-status-connected .connection-label {
 		display: none; /* the dot is enough on a phone */
-	}
-
-	/* Calendar: keep the grid readable and scroll it sideways. */
-	.calendar-scroll {
-		overflow-x: auto;
-		-webkit-overflow-scrolling: touch;
 	}
 
 	.cal {

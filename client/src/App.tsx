@@ -46,6 +46,14 @@ interface ChatMessage {
 type ConnectionStatus = "connected" | "offline";
 
 const CURRENT_CHAT_KEY = "currentConversationId";
+/** Chat pane width as a percentage of the two panes, remembered per device. */
+const CHAT_WIDTH_KEY = "chatWidthPercent";
+const MIN_CHAT_WIDTH = 25;
+const MAX_CHAT_WIDTH = 75;
+
+function clampChatWidth(percent: number): number {
+	return Math.min(MAX_CHAT_WIDTH, Math.max(MIN_CHAT_WIDTH, Math.round(percent)));
+}
 const EMPTY_VIEWER =
 	"<p><em>Ask something in chat. This pane shows whatever the assistant last showed you.</em></p>";
 
@@ -147,6 +155,40 @@ function App() {
 	// Phones only: whether the viewer sheet is showing (wider screens always show the pane).
 	const [viewerOpen, setViewerOpen] = useState(false);
 	const chatLogRef = useRef<HTMLDivElement>(null);
+	const panesRef = useRef<HTMLDivElement>(null);
+	const [chatWidth, setChatWidth] = useState(() =>
+		clampChatWidth(Number(localStorage.getItem(CHAT_WIDTH_KEY)) || 50),
+	);
+	const [resizing, setResizing] = useState(false);
+
+	function resizeTo(percent: number) {
+		const width = clampChatWidth(percent);
+		setChatWidth(width);
+		localStorage.setItem(CHAT_WIDTH_KEY, String(width));
+	}
+
+	function handleDividerPointerDown(event: React.PointerEvent<HTMLDivElement>) {
+		event.preventDefault();
+		event.currentTarget.setPointerCapture(event.pointerId);
+		setResizing(true);
+	}
+
+	function handleDividerPointerMove(event: React.PointerEvent<HTMLDivElement>) {
+		const panes = panesRef.current;
+		if (!resizing || !panes) return;
+		const box = panes.getBoundingClientRect();
+		resizeTo(((event.clientX - box.left) / box.width) * 100);
+	}
+
+	function handleDividerKeyDown(event: React.KeyboardEvent<HTMLDivElement>) {
+		const step = event.shiftKey ? 10 : 2;
+		if (event.key === "ArrowLeft") resizeTo(chatWidth - step);
+		else if (event.key === "ArrowRight") resizeTo(chatWidth + step);
+		else if (event.key === "Home") resizeTo(MIN_CHAT_WIDTH);
+		else if (event.key === "End") resizeTo(MAX_CHAT_WIDTH);
+		else return;
+		event.preventDefault();
+	}
 	const [deckTemplate, setDeckTemplate] = useState<DeckTemplateInfo | null>(null);
 	const [templateMessage, setTemplateMessage] = useState<string | null>(null);
 	const templateInputRef = useRef<HTMLInputElement>(null);
@@ -474,7 +516,11 @@ function App() {
 					</section>
 				</nav>
 
-				<div className="app-panes">
+				<div
+					ref={panesRef}
+					className={`app-panes ${resizing ? "app-panes-resizing" : ""}`}
+					style={{ "--chat-width": `${chatWidth}%` } as React.CSSProperties}
+				>
 					<section className="pane pane-chat" aria-label="Chat">
 						<div className="chat-log" ref={chatLogRef} onClick={handleChatClick}>
 							{messages.map((message, index) =>
@@ -514,6 +560,24 @@ function App() {
 							</button>
 						</form>
 					</section>
+
+					<div
+						className={`pane-divider ${resizing ? "pane-divider-dragging" : ""}`}
+						role="separator"
+						aria-orientation="vertical"
+						aria-label="Resize chat and viewer"
+						aria-valuemin={MIN_CHAT_WIDTH}
+						aria-valuemax={MAX_CHAT_WIDTH}
+						aria-valuenow={chatWidth}
+						tabIndex={0}
+						title="Drag to resize. Double-click to reset."
+						onPointerDown={handleDividerPointerDown}
+						onPointerMove={handleDividerPointerMove}
+						onPointerUp={() => setResizing(false)}
+						onPointerCancel={() => setResizing(false)}
+						onDoubleClick={() => resizeTo(50)}
+						onKeyDown={handleDividerKeyDown}
+					/>
 
 					<section
 						className={`pane pane-viewer ${viewerOpen ? "viewer-open" : ""}`}
