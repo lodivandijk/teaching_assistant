@@ -339,3 +339,11 @@ Verified against real data via the chat endpoint: topic detail renders with corr
 
 **Also:** the "where things stand" note sent to Claude is now built once per message, not again after each tool call. Rebuilding it showed Claude its own new saves as if they were already there, so it told Jen an event "was already on the calendar".
 
+
+---
+
+### 2026-12-11 — Softer, more modern week calendar
+
+**Decision:** The week calendar is now rounded tiles with small gaps between them instead of a grid of grey lines. Day headers show the weekday small and the date large, and today's column is highlighted in the app's purple. Times sit quietly down the side, routine slots (registration, break, lunch) are faded, and events are amber tiles. Tile colours still come from the server's subject categories. All other styling moved from inline styles to the client's `.cal` classes.
+
+**Rationale:** Lodi asked for a calendar that looks more modern with softer edges. Faded routine slots make the lessons stand out, which is what Jen scans for. Keeping layout in CSS means later look changes need no server change.

@@ -20,6 +20,7 @@ import com.teachingassistant.core.TimetableTemplateRepository;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.TemporalAdjusters;
 import java.util.ArrayList;
@@ -309,8 +310,8 @@ public class TimetableService {
 	private static final List<DayOfWeek> WEEK_DAYS =
 			List.of(DayOfWeek.MONDAY, DayOfWeek.TUESDAY, DayOfWeek.WEDNESDAY, DayOfWeek.THURSDAY, DayOfWeek.FRIDAY);
 	private static final DateTimeFormatter HEADER_DATE = DateTimeFormatter.ofPattern("d MMM");
+	private static final ZoneId SCHOOL_ZONE = ZoneId.of("Europe/London");
 	private static final DateTimeFormatter TITLE_DATE = DateTimeFormatter.ofPattern("d MMMM yyyy");
-	private static final String CELL = "border:1px solid #999;padding:4px 8px;vertical-align:top";
 
 	/**
 	 * Renders the week (any date in it) as a grid: times down the side, days
@@ -319,7 +320,9 @@ public class TimetableService {
 	 * as it covers, so a long period (Monday's 1:50-3:00 Science) sits beside
 	 * the shorter ones on other days. Scheduled lessons show as "Subject:
 	 * title"; holidays show by name across their day. Raw HTML, since GFM
-	 * tables can't carry per-cell colours or row spans.
+	 * tables can't carry per-cell colours or row spans. Colours come from
+	 * {@link SubjectCategory} inline; the rest of the look is the client's
+	 * {@code .cal} styles (App.css).
 	 */
 	@Transactional(readOnly = true)
 	public String renderWeekCalendarMarkdown(LocalDate anyDateInWeek) {
@@ -364,25 +367,32 @@ public class TimetableService {
 			}
 		}
 
-		html.append("<table style=\"border-collapse:collapse;width:100%\">\n<thead><tr>");
-		html.append("<th style=\"").append(CELL).append("\">Time</th>");
+		LocalDate today = LocalDate.now(SCHOOL_ZONE);
+		html.append("<table class=\"cal\">\n<thead><tr>");
+		html.append("<th class=\"cal-time\"></th>");
 		for (DayOfWeek day : WEEK_DAYS) {
-			html.append("<th style=\"").append(CELL).append("\">").append(capitalize(day)).append(' ')
-					.append(monday.plusDays(day.getValue() - 1).format(HEADER_DATE)).append("</th>");
+			LocalDate date = monday.plusDays(day.getValue() - 1);
+			html.append(date.equals(today) ? "<th class=\"cal-today\">" : "<th>")
+					.append("<span class=\"cal-day\">").append(capitalize(day)).append("</span>")
+					.append("<span class=\"cal-date\">").append(date.format(HEADER_DATE)).append("</span></th>");
 		}
 		html.append("</tr></thead>\n<tbody>\n");
 		if (!events.isEmpty()) {
-			html.append("<tr><td style=\"").append(CELL).append("\"><strong>Events</strong></td>");
+			html.append("<tr><td class=\"cal-time\">Events</td>");
 			for (DayOfWeek day : WEEK_DAYS) {
 				LocalDate date = monday.plusDays(day.getValue() - 1);
-				html.append("<td style=\"").append(CELL).append(";background:#fff4d6\">");
-				events.stream().filter(e -> e.getDate().equals(date)).forEach(e -> {
+				List<Event> onDay = events.stream().filter(e -> e.getDate().equals(date)).toList();
+				if (onDay.isEmpty()) {
+					html.append("<td></td>");
+					continue;
+				}
+				html.append("<td class=\"cal-event\">");
+				onDay.forEach(e -> {
 					html.append("<div>");
 					if (e.getStartTime() != null) {
-						html.append(e.getStartTime()).append(' ');
+						html.append("<span class=\"cal-event-time\">").append(e.getStartTime()).append("</span> ");
 					}
-					html.append("<strong>").append(escape(e.getTitle())).append("</strong>");
-					html.append("</div>");
+					html.append(escape(e.getTitle())).append("</div>");
 				});
 				html.append("</td>");
 			}
@@ -390,9 +400,9 @@ public class TimetableService {
 		}
 
 		for (int row = 0; row < rows; row++) {
-			html.append("<tr><td style=\"").append(CELL).append(";white-space:nowrap\">");
+			html.append("<tr><td class=\"cal-time\">");
 			if (bounds.size() > 1) {
-				html.append(bounds.get(row)).append(" – ").append(bounds.get(row + 1));
+				html.append(bounds.get(row)).append("<span class=\"cal-end\">").append(bounds.get(row + 1)).append("</span>");
 			}
 			html.append("</td>");
 			for (DayOfWeek day : WEEK_DAYS) {
@@ -401,9 +411,7 @@ public class TimetableService {
 				boolean hasSlots = covered.containsKey(day);
 				if (holiday != null && !hasSlots) {
 					if (row == 0) {
-						html.append("<td rowspan=\"").append(rows).append("\" style=\"").append(CELL)
-								.append(";background:repeating-linear-gradient(45deg,#f3f4f6,#f3f4f6 8px,#e5e7eb 8px,#e5e7eb 16px);")
-								.append("color:#374151;text-align:center;vertical-align:middle;font-style:italic\">")
+						html.append("<td rowspan=\"").append(rows).append("\" class=\"cal-holiday\">")
 								.append(escape(holiday.getLabel())).append("</td>");
 					}
 					continue;
@@ -413,17 +421,16 @@ public class TimetableService {
 					int span = bounds.indexOf(slot.getEndTime()) - row;
 					html.append(slotCell(slot, lessonBySlot.get(slot.getId()), span));
 				} else if (!covered.getOrDefault(day, Set.of()).contains(row)) {
-					html.append("<td style=\"").append(CELL).append("\"></td>");
+					html.append("<td></td>");
 				}
 			}
 			html.append("</tr>\n");
 		}
 		html.append("</tbody>\n</table>\n");
 
-		html.append("<p><strong>Legend:</strong> ");
+		html.append("<p class=\"cal-legend\">");
 		for (SubjectCategory category : SubjectCategory.values()) {
-			html.append("<span style=\"background:").append(category.color)
-					.append(";color:#1a1a1a;padding:2px 8px;margin-right:6px;border-radius:3px\">")
+			html.append("<span><i style=\"background:").append(category.color).append("\"></i>")
 					.append(category.label).append("</span>");
 		}
 		html.append("</p>\n");
@@ -436,14 +443,17 @@ public class TimetableService {
 		if (rowspan > 1) {
 			cell.append(" rowspan=\"").append(rowspan).append('"');
 		}
-		cell.append(" style=\"").append(CELL).append(";background:")
-				.append(cancelled ? "#f3f4f6" : slot.getSlotType().getCategory().color)
-				.append(";color:#1a1a1a\">");
+		cell.append(" class=\"cal-slot").append(cancelled ? " cal-cancelled" : "")
+				.append(slot.getSlotType().getCategory() == SubjectCategory.ROUTINE ? " cal-routine" : "").append('"');
+		if (!cancelled) {
+			cell.append(" style=\"background:").append(slot.getSlotType().getCategory().color).append('"');
+		}
+		cell.append('>');
 		if (cancelled) {
-			cell.append("<s>").append(escape(slot.getSlotType().getName())).append("</s> <em>(cancelled)</em>");
+			cell.append("<s>").append(escape(slot.getSlotType().getName())).append("</s> <em>cancelled</em>");
 		} else if (lesson != null) {
-			cell.append("<a href=\"app:lesson:").append(lesson.getId()).append("\" style=\"color:inherit\"><strong>")
-					.append(escape(lesson.getSubject())).append(":</strong> ").append(escape(lesson.getTitle()))
+			cell.append("<a href=\"app:lesson:").append(lesson.getId()).append("\"><strong>")
+					.append(escape(lesson.getSubject())).append("</strong>").append(escape(lesson.getTitle()))
 					.append("</a>");
 		} else {
 			cell.append(escape(slot.getSlotType().getName()));
