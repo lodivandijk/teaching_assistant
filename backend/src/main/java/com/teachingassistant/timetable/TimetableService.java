@@ -2,6 +2,8 @@ package com.teachingassistant.timetable;
 
 import com.teachingassistant.core.AcademicYear;
 import com.teachingassistant.core.AcademicYearRepository;
+import com.teachingassistant.core.Event;
+import com.teachingassistant.core.EventRepository;
 import com.teachingassistant.core.Holiday;
 import com.teachingassistant.core.HolidayRepository;
 import com.teachingassistant.core.Lesson;
@@ -52,6 +54,7 @@ public class TimetableService {
 	private final SlotRepository slotRepository;
 	private final SlotTypeRepository slotTypeRepository;
 	private final LessonRepository lessonRepository;
+	private final EventRepository eventRepository;
 
 	// ---- Slot types ----------------------------------------------------
 
@@ -327,10 +330,11 @@ public class TimetableService {
 				.findBySlotDateBetweenOrderBySlotDateAscSlotStartTimeAsc(monday, friday).stream()
 				.collect(Collectors.toMap(l -> l.getSlot().getId(), l -> l, (a, b) -> a));
 		List<Holiday> holidays = holidayRepository.findByStartDateLessThanEqualAndEndDateGreaterThanEqual(friday, monday);
+		List<Event> events = eventRepository.findBetween(monday, friday);
 
 		StringBuilder html = new StringBuilder("<p class=\"eyebrow\">Calendar</p>\n\n<h1 class=\"doc-title\">Week of ")
 				.append(monday.format(TITLE_DATE)).append("</h1>\n\n");
-		if (slots.isEmpty() && holidays.isEmpty()) {
+		if (slots.isEmpty() && holidays.isEmpty() && events.isEmpty()) {
 			html.append("<p><em>Nothing on the calendar this week. The timetable may not have been set up for these dates yet.</em></p>\n");
 			return html.toString();
 		}
@@ -367,6 +371,23 @@ public class TimetableService {
 					.append(monday.plusDays(day.getValue() - 1).format(HEADER_DATE)).append("</th>");
 		}
 		html.append("</tr></thead>\n<tbody>\n");
+		if (!events.isEmpty()) {
+			html.append("<tr><td style=\"").append(CELL).append("\"><strong>Events</strong></td>");
+			for (DayOfWeek day : WEEK_DAYS) {
+				LocalDate date = monday.plusDays(day.getValue() - 1);
+				html.append("<td style=\"").append(CELL).append(";background:#fff4d6\">");
+				events.stream().filter(e -> e.getDate().equals(date)).forEach(e -> {
+					html.append("<div>");
+					if (e.getStartTime() != null) {
+						html.append(e.getStartTime()).append(' ');
+					}
+					html.append("<strong>").append(escape(e.getTitle())).append("</strong>");
+					html.append("</div>");
+				});
+				html.append("</td>");
+			}
+			html.append("</tr>\n");
+		}
 
 		for (int row = 0; row < rows; row++) {
 			html.append("<tr><td style=\"").append(CELL).append(";white-space:nowrap\">");

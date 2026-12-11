@@ -12,6 +12,8 @@ export default defineConfig({
 		react(),
 		VitePWA({
 			registerType: "autoUpdate",
+			// Phone reminders for the Sunday parent update (public/push-handler.js).
+			workbox: { importScripts: ["push-handler.js"] },
 			manifest: {
 				name: "Year 4 Teacher Assistant",
 				short_name: "Teacher Assistant",

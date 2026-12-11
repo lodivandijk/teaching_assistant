@@ -8,11 +8,12 @@
  * entries (trips, whole-school occasions) outside the normal lesson
  * timetable.
  *
- * <p>Tools this module backs: {@code create_event},
- * {@code link_event_objective}. See docs/technical-spec.md §5.
+ * <p>Tools this module backs: {@code create_event}, {@code update_event},
+ * {@code delete_event}, {@code list_events} ({@link EventService}).
+ * Still to come: {@code link_event_objective}. See docs/technical-spec.md §5.
  *
- * <p>Three thin dependency edges, not full coupling: creating an Event
- * auto-cancels overlapping {@code timetable} Slots for that day and marks
+ * <p>Creating an event doesn't cancel slots by itself: Claude asks Jen
+ * which lessons it replaces and uses cancel_slot. Planned edges: marking
  * that week's {@code timetable} {@code CalendarWeekRender} stale, and
  * {@code link_event_objective} writes into {@code curriculum}'s
  * {@code TopicObjective}. Otherwise self-contained.

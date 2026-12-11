@@ -13,7 +13,7 @@ final class ToolStatusLabels {
 			return "Checking your plans…";
 		}
 		if (toolName.contains("slot") || toolName.contains("timetable") || toolName.contains("holiday")
-				|| toolName.contains("schedule") || toolName.contains("calendar")) {
+				|| toolName.contains("schedule") || toolName.contains("calendar") || toolName.contains("event")) {
 			return "Updating the calendar…";
 		}
 		if (toolName.contains("deck")) {

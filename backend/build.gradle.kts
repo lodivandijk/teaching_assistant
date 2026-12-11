@@ -32,6 +32,14 @@ dependencies {
 	// Builds lesson decks (.pptx) from the master template. See delivery.DeckService.
 	implementation("org.apache.poi:poi-ooxml:5.4.1")
 
+	// Phone notifications (Web Push with VAPID) for the Sunday parent update. See delivery.PhoneNotifier.
+	implementation("nl.martijndwars:web-push:5.1.1") {
+		exclude(group = "org.asynchttpclient") // only its unused async sender needs it
+		exclude(group = "com.beust") // its command-line tool
+	}
+	implementation("org.bitbucket.b_c:jose4j:0.9.6") // newer than web-push's 0.7.0
+	implementation("org.bouncycastle:bcprov-jdk18on:1.79")
+
 	compileOnly("org.projectlombok:lombok")
 	annotationProcessor("org.projectlombok:lombok")
 

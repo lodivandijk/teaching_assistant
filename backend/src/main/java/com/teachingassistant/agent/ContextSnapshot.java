@@ -2,6 +2,8 @@ package com.teachingassistant.agent;
 
 import com.teachingassistant.core.AcademicYear;
 import com.teachingassistant.core.AcademicYearRepository;
+import com.teachingassistant.core.Event;
+import com.teachingassistant.core.EventRepository;
 import com.teachingassistant.core.Lesson;
 import com.teachingassistant.core.LessonRepository;
 import com.teachingassistant.core.ObjectiveStatus;
@@ -20,7 +22,7 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * A short "where things stand right now" note sent after the cached system
  * prompt on every request: today's date, the current year, topics running
- * now or soon, and this week's scheduled lessons. Kept small on purpose;
+ * now or soon, events this week and next, and this week's scheduled lessons. Kept small on purpose;
  * Claude fetches details through the tools.
  */
 @Component
@@ -34,6 +36,7 @@ class ContextSnapshot {
 	private final AcademicYearRepository academicYearRepository;
 	private final TopicRepository topicRepository;
 	private final LessonRepository lessonRepository;
+	private final EventRepository eventRepository;
 
 	@Transactional(readOnly = true)
 	String build() {
@@ -66,6 +69,19 @@ class ContextSnapshot {
 						.append(topic.getStartDate()).append(" to ").append(topic.getEndDate()).append("): ")
 						.append(delivered).append('/').append(topic.getObjectives().size())
 						.append(" objectives delivered, ").append(topic.getLessons().size()).append(" lessons\n");
+			}
+		}
+
+		List<Event> events = eventRepository.findBetween(monday, monday.plusDays(13));
+		if (events.isEmpty()) {
+			s.append("- No events (trips, special days) this week or next.\n");
+		} else {
+			s.append("- Events this week and next:\n");
+			for (Event event : events) {
+				s.append("  - ").append(event.getDate().format(SHORT_DAY)).append(' ')
+						.append(event.getStartTime() == null ? "all day" : event.getStartTime().toString()).append(": ")
+						.append(event.getTitle()).append(" (id ").append(event.getId()).append(")")
+						.append(event.getNotes() == null ? "" : ". Notes: " + event.getNotes()).append('\n');
 			}
 		}
 

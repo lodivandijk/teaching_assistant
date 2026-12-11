@@ -219,13 +219,26 @@ migrations, not `ddl-auto` changes.*
       the lesson.
 - [ ] Deck shown and downloadable from the lesson's viewer page.
 
+### Sunday parent update (added 2026-12-11)
+
+- [x] Events through the chat (`create_event`, `update_event`,
+      `delete_event`, `list_events`), shown in an Events row on the week
+      calendar and in the per-message context.
+- [x] Messages for parents shown as a card with Share to WhatsApp and Copy.
+- [x] Sunday 7pm job drafts the week's update as a new chat, skipping
+      weeks with no school days; on/off switch in the sidebar.
+- [x] Phone reminder (Web Push) when the draft is ready; tapping it opens
+      that chat. Verified with a test receiver that decrypted the message
+      and checked its signature. Not yet tried on a real iPad: it needs
+      the app on an https address.
+
 ### Not in this phase
 
 - Emailing lesson packs: Phase 2, including the choice of email service.
 - Automated/functional tests: approach to be discussed before building.
 - Spring AI: revisit later, when the asset library needs document search.
-- Still deferred: events/trips, asset library, `clone_year`, cached
-  calendar image.
+- Still deferred: asset library, `clone_year`, cached calendar image,
+  linking events to objectives (`link_event_objective`).
 
 ## Deliberately deferred past "prototype"
 

@@ -3,6 +3,7 @@ package com.teachingassistant.agent;
 import com.anthropic.core.JsonValue;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.teachingassistant.core.AcademicYear;
+import com.teachingassistant.core.Event;
 import com.teachingassistant.core.LearningObjective;
 import com.teachingassistant.core.Lesson;
 import com.teachingassistant.core.LessonDeck;
@@ -19,6 +20,7 @@ import com.teachingassistant.core.Topic;
 import com.teachingassistant.core.TopicObjective;
 import com.teachingassistant.curriculum.CurriculumService;
 import com.teachingassistant.delivery.DeckService;
+import com.teachingassistant.events.EventService;
 import com.teachingassistant.timetable.TimetableService;
 import java.time.DayOfWeek;
 import java.time.LocalTime;
@@ -47,6 +49,7 @@ class ToolDispatcher {
 	private final CurriculumService curriculumService;
 	private final TimetableService timetableService;
 	private final DeckService deckService;
+	private final EventService eventService;
 	private final ObjectMapper objectMapper;
 
 	/**
@@ -142,6 +145,16 @@ class ToolDispatcher {
 						"lessonNowUnscheduled", displaced == null ? "none"
 								: displaced.getTitle() + " (id " + displaced.getId() + ")"));
 			}
+			case "create_event" -> eventJson(eventService.createEvent(
+					in.requireString("title"), in.requireDate("date"), in.optTime("startTime"), in.optTime("endTime"),
+					in.optString("notes")));
+			case "update_event" -> eventJson(eventService.updateEvent(
+					in.requireUuid("eventId"), in.optString("title"), in.optDate("date"), in.optTime("startTime"),
+					in.optTime("endTime"), in.optString("notes")));
+			case "delete_event" -> json(Map.of("deleted", eventService.deleteEvent(in.requireUuid("eventId")).getTitle()));
+			case "list_events" -> json(eventService.listEvents(in.requireDate("from"), in.requireDate("to")).stream()
+					.map(this::eventFields)
+					.toList());
 			case "query_available_slots" -> json(timetableService
 					.queryAvailableSlots(in.optString("slotType"), in.requireDate("from"), in.requireDate("to"))
 					.stream()
@@ -331,6 +344,23 @@ class ToolDispatcher {
 					obj.get("notes") == null ? null : obj.get("notes").asStringOrThrow()));
 		}
 		return result;
+	}
+
+	private Map<String, String> eventFields(Event event) {
+		Map<String, String> fields = new LinkedHashMap<>();
+		fields.put("eventId", event.getId().toString());
+		fields.put("title", event.getTitle());
+		fields.put("date", event.getDate().getDayOfWeek().toString().substring(0, 3) + " " + event.getDate());
+		fields.put("time", event.getStartTime() == null ? "all day"
+				: event.getStartTime() + (event.getEndTime() == null ? "" : "-" + event.getEndTime()));
+		if (event.getNotes() != null) {
+			fields.put("notes", event.getNotes());
+		}
+		return fields;
+	}
+
+	private String eventJson(Event event) {
+		return json(eventFields(event));
 	}
 
 	private static String describe(Slot slot) {

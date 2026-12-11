@@ -110,6 +110,9 @@ public class AgentChatService {
 				.maxUses(MAX_WEB_FETCHES_PER_TURN)
 				.maxContentTokens(MAX_FETCHED_PAGE_TOKENS)
 				.build()));
+		// Built once per message: rebuilt between tool rounds, it would show Claude
+		// what it just saved as if it had been there before.
+		String snapshot = contextSnapshot.build();
 
 		for (int round = 0; round < MAX_TOOL_ROUNDS; round++) {
 			MessageCreateParams params = MessageCreateParams.builder()
@@ -120,7 +123,7 @@ public class AgentChatService {
 									.text(SystemPrompt.TEXT)
 									.cacheControl(CacheControlEphemeral.builder().build())
 									.build(),
-							TextBlockParam.builder().text(contextSnapshot.build()).build()))
+							TextBlockParam.builder().text(snapshot).build()))
 					.thinking(ThinkingConfigAdaptive.builder().build())
 					.tools(tools)
 					.messages(Stream.concat(history.stream(), turn.stream()).toList())

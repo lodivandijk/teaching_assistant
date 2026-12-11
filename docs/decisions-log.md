@@ -328,3 +328,14 @@ Verified against real data via the chat endpoint: topic detail renders with corr
 **Rationale:** It matches how greenhouse is deployed (manual, from a clean commit, over Tailscale), so there is one way of working for both apps and nothing on the Pi listens to GitHub. Building on the Pi is slow but needs no registry or cross-platform build. An automated pipeline can be added later on top of the same Compose setup if manual deploys become a chore.
 
 **Update, same day:** The Pi doesn't have enough disk space for this, so for now the app runs on Lodi's Mac with plain `docker compose up -d --build` from a separate clone, reached at the Mac's Tailscale IP on port 8080. The Pi script and setup stay in the repo for when the Pi has room or the Mac mini server arrives.
+
+---
+
+### 2026-12-11 — Sunday parent update, shared to WhatsApp by Jen
+
+**Decision:** Every Sunday at 7pm (UK time), the app drafts the coming week's update for the class parents' WhatsApp group as a new chat, then sends a notification to any device where Jen turned reminders on. The update covers PE days, trips and events, INSET days and holidays, and topics starting that week. A week with no school days gets no update. Jen can switch the whole job off from the sidebar; it's on by default. Any message for parents shows as a card with **Share to WhatsApp** (a `wa.me` link that opens WhatsApp with the text filled in) and **Copy**, and Jen picks the group and sends it herself. Events (trips, non-uniform days, concerts) are now saved through the chat on the existing `event` table and appear on the week calendar. Notifications use Web Push with a signing key the app generates itself (V6 migration).
+
+**Rationale:** Lodi confirmed the school allows WhatsApp for parent messages. Automatic posting to a group would need unofficial WhatsApp automation, which risks getting her number banned, and Jen should read anything before parents see it. Drafting from the calendar alone keeps children's data out of the prompt. Web Push works from the home-screen app on iPhone and iPad (iOS 16.4+), but only over an https address. Over plain http the update still appears in her chats, just without a notification.
+
+**Also:** the "where things stand" note sent to Claude is now built once per message, not again after each tool call. Rebuilding it showed Claude its own new saves as if they were already there, so it told Jen an event "was already on the calendar".
+

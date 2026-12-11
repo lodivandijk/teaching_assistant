@@ -67,6 +67,27 @@ final class AgentToolSchemas {
 						SLOT_REF,
 						List.of()),
 				tool(
+						"create_event",
+						"Add a one-off event to the calendar: a trip, non-uniform day, assembly, parents'"
+								+ " evening, sports day, show. Not for holidays or INSET days (add_holiday).",
+						EVENT_FIELDS,
+						List.of("title", "date")),
+				tool(
+						"update_event",
+						"Change an event. Only the fields given change.",
+						withEvent(EVENT_FIELDS),
+						List.of("eventId")),
+				tool(
+						"delete_event",
+						"Remove an event from the calendar.",
+						props("eventId", uuidProp("The event.")),
+						List.of("eventId")),
+				tool(
+						"list_events",
+						"Events (trips, special days and so on) between two dates, with their notes for parents.",
+						props("from", dateProp("First date."), "to", dateProp("Last date.")),
+						List.of("from", "to")),
+				tool(
 						"query_available_slots",
 						"Free slots (no lesson, not cancelled, not routine) in a date range, optionally"
 								+ " of one slot type.",
@@ -315,6 +336,21 @@ final class AgentToolSchemas {
 								"slotId", uuidProp("Optional. The slot, from query_available_slots."),
 								"date", dateProp("Optional, with startTime, instead of slotId."),
 								"startTime", stringProp("Optional, with date: the slot's start, 24h HH:MM."));
+
+	private static final Map<String, Object> EVENT_FIELDS = props(
+			"title", stringProp("Short name, e.g. \"Trip to the Natural History Museum\"."),
+			"date", dateProp("The day."),
+			"startTime", stringProp("Optional, 24h HH:MM. Leave out for all-day events."),
+			"endTime", stringProp("Optional, 24h HH:MM."),
+			"notes", stringProp("Optional. What parents need to know (what to bring or wear, costs,"
+					+ " forms, collection times), as Jen gave it: don't add details she didn't give."
+					+ " Never anything about individual children."));
+
+	private static Map<String, Object> withEvent(Map<String, Object> fields) {
+		Map<String, Object> map = props("eventId", uuidProp("The event."));
+		map.putAll(fields);
+		return map;
+	}
 
 	private static Map<String, Object> withLesson(Map<String, Object> slotRef) {
 		Map<String, Object> map = props("lessonId", uuidProp("The lesson."));

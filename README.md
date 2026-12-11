@@ -56,6 +56,16 @@ the app starts, and Hibernate only validates that the entities match. To
 change the schema, add a new `V<n>__description.sql` file; never edit one
 that has already run.
 
+### Sunday parent update and phone reminders
+
+Every Sunday at 7pm the app drafts the week's WhatsApp update for parents
+as a new chat (switch it off in the sidebar). Set `PARENT_UPDATE_CRON` to
+change the time. Phone reminders need the app on an **https** address:
+iPhone and iPad only allow notifications from a secure site added to the
+Home Screen. With Tailscale, `tailscale serve --bg 8080` on the server
+gives `https://<machine>.<tailnet>.ts.net`. Open that on the iPad, add it
+to the Home Screen, then turn the reminder on from the sidebar.
+
 ### Backups
 
 Dumps land in `./backups` on the server. **Copying them off the server is

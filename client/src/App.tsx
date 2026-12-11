@@ -10,7 +10,14 @@ import {
 	listConversations,
 	openConversation,
 	renameConversation,
+	type ReminderState,
+	getParentUpdateEnabled,
+	getReminderState,
+	setParentUpdateEnabled,
+	sendTestReminder,
 	streamChat,
+	turnOffReminders,
+	turnOnReminders,
 } from "./chatStream";
 import { SunflowerIcon } from "./SunflowerIcon";
 
@@ -42,9 +49,56 @@ const CURRENT_CHAT_KEY = "currentConversationId";
 const EMPTY_VIEWER =
 	"<p><em>Ask something in chat. This pane shows whatever the assistant last showed you.</em></p>";
 
+function escapeHtml(text: string): string {
+	return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+
+// A message for parents (```parent-notice in the reply, see SystemPrompt) shows as
+// a card that opens WhatsApp with the text filled in; Jen picks the group and sends.
+marked.use({
+	renderer: {
+		code({ text, lang }) {
+			if (lang !== "parent-notice") return false;
+			return `<div class="parent-notice">
+<div class="parent-notice-label">Message for parents</div>
+<div class="parent-notice-text">${escapeHtml(text)}</div>
+<div class="parent-notice-actions">
+<a class="parent-notice-share" href="https://wa.me/?text=${encodeURIComponent(text)}" target="_blank" rel="noopener">Share to WhatsApp</a>
+<button type="button" class="parent-notice-copy">Copy</button>
+</div>
+</div>`;
+		},
+	},
+});
+
 function renderMarkdown(markdown: string): string {
 	return marked.parse(markdown, { async: false }) as string;
 }
+
+/** Copies text, also on the plain-http address where the Clipboard API is missing. */
+async function copyText(text: string): Promise<void> {
+	if (navigator.clipboard && window.isSecureContext) {
+		await navigator.clipboard.writeText(text);
+		return;
+	}
+	const area = document.createElement("textarea");
+	area.value = text;
+	area.style.position = "fixed";
+	area.style.opacity = "0";
+	document.body.appendChild(area);
+	area.select();
+	document.execCommand("copy");
+	area.remove();
+}
+
+const REMINDER_NOTES: Record<ReminderState, string> = {
+	on: "Phone reminder is on for this device.",
+	off: "Get a reminder on this device when it's ready.",
+	denied: "Notifications are blocked for this app. Allow them in the device's Settings, then come back here.",
+	"add-to-home-screen":
+		"On iPad or iPhone, add this app to your Home Screen first (Share, then Add to Home Screen) and open it from there.",
+	"needs-secure-address": "Phone reminders need the app's secure (https) address. The update still appears in your chats.",
+};
 
 const TIME = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit" });
 const DAY = new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric", month: "short" });
@@ -96,6 +150,23 @@ function App() {
 	const [deckTemplate, setDeckTemplate] = useState<DeckTemplateInfo | null>(null);
 	const [templateMessage, setTemplateMessage] = useState<string | null>(null);
 	const templateInputRef = useRef<HTMLInputElement>(null);
+	const [parentUpdateOn, setParentUpdateOn] = useState<boolean | null>(null);
+	const [reminders, setReminders] = useState<ReminderState | null>(null);
+	const [reminderMessage, setReminderMessage] = useState<string | null>(null);
+
+	async function changeReminders(action: () => Promise<ReminderState>) {
+		setReminderMessage(null);
+		try {
+			setReminders(await action());
+		} catch (err) {
+			setReminderMessage((err as Error).message);
+		}
+	}
+
+	async function handleTestReminder() {
+		const delivered = await sendTestReminder();
+		setReminderMessage(delivered > 0 ? "Sent. It should appear in a few seconds." : "No device received it.");
+	}
 
 	async function handleTemplateFile(event: React.ChangeEvent<HTMLInputElement>) {
 		const file = event.target.files?.[0];
@@ -150,7 +221,12 @@ function App() {
 	useEffect(() => {
 		void refreshChats();
 		getDeckTemplate().then(setDeckTemplate, () => undefined);
-		const saved = localStorage.getItem(CURRENT_CHAT_KEY);
+		getParentUpdateEnabled().then(setParentUpdateOn, () => undefined);
+		getReminderState().then(setReminders, () => setReminders("needs-secure-address"));
+		// Tapping the Sunday reminder opens the app at /?chat=<id>.
+		const fromLink = new URLSearchParams(window.location.search).get("chat");
+		if (fromLink) window.history.replaceState(null, "", "/");
+		const saved = fromLink ?? localStorage.getItem(CURRENT_CHAT_KEY);
 		if (saved) void loadChat(saved);
 	}, []);
 
@@ -210,6 +286,16 @@ function App() {
 		if (!message) return;
 		setDraft("");
 		void sendMessage(message);
+	}
+
+	function handleChatClick(event: React.MouseEvent<HTMLDivElement>) {
+		const button = (event.target as HTMLElement).closest<HTMLButtonElement>(".parent-notice-copy");
+		const text = button?.closest(".parent-notice")?.querySelector(".parent-notice-text")?.textContent;
+		if (!button || text == null) return;
+		void copyText(text).then(() => {
+			button.textContent = "Copied";
+			setTimeout(() => (button.textContent = "Copy"), 2000);
+		});
 	}
 
 	function handleViewerClick(event: React.MouseEvent<HTMLDivElement>) {
@@ -347,11 +433,50 @@ function App() {
 							onChange={(event) => void handleTemplateFile(event)}
 						/>
 					</section>
+					<section className="template-panel reminder-panel" aria-label="Sunday parent update">
+						<div className="chat-group">Sunday parent update</div>
+						{parentUpdateOn !== null && (
+							<label className="switch-row">
+								<input
+									type="checkbox"
+									checked={parentUpdateOn}
+									onChange={(event) =>
+										void setParentUpdateEnabled(event.target.checked).then(setParentUpdateOn)
+									}
+								/>
+								<span>Draft the week's WhatsApp update every Sunday at 7pm</span>
+							</label>
+						)}
+						{parentUpdateOn && reminders && (
+							<>
+								<div className="template-message">{REMINDER_NOTES[reminders]}</div>
+								{(reminders === "on" || reminders === "off") && (
+									<div className="template-actions">
+										{reminders === "off" ? (
+											<button type="button" onClick={() => void changeReminders(turnOnReminders)}>
+												Turn on reminder
+											</button>
+										) : (
+											<>
+												<button type="button" onClick={() => void handleTestReminder()}>
+													Send a test
+												</button>
+												<button type="button" onClick={() => void changeReminders(turnOffReminders)}>
+													Turn off reminder
+												</button>
+											</>
+										)}
+									</div>
+								)}
+								{reminderMessage && <div className="template-message">{reminderMessage}</div>}
+							</>
+						)}
+					</section>
 				</nav>
 
 				<div className="app-panes">
 					<section className="pane pane-chat" aria-label="Chat">
-						<div className="chat-log" ref={chatLogRef}>
+						<div className="chat-log" ref={chatLogRef} onClick={handleChatClick}>
 							{messages.map((message, index) =>
 								message.role === "user" || message.text ? (
 									<div key={index} className={`chat-message chat-message-${message.role}`}>

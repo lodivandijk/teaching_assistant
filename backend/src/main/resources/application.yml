@@ -37,3 +37,13 @@ anthropic:
   model: ${ANTHROPIC_MODEL:claude-sonnet-5-5}
   # Small, cheap model for naming new chats in the sidebar.
   title-model: ${ANTHROPIC_TITLE_MODEL:claude-haiku-5-5}
+
+# The Sunday parent update (agent.WeeklyParentUpdate): when it's drafted,
+# in UK time. Spring cron: second minute hour day-of-month month weekday.
+parent-update:
+  cron: ${PARENT_UPDATE_CRON:0 0 19 * * SUN}
+
+# Phone notifications. Apple and Google want a contact address for whoever
+# sends them; it's never shown to Jen.
+push:
+  subject: ${PUSH_SUBJECT:mailto:teaching-assistant@example.com}

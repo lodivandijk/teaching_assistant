@@ -162,3 +162,69 @@ export async function resetDeckTemplate(): Promise<DeckTemplateInfo> {
 	const response = await fetch("/api/deck-template", { method: "DELETE" });
 	return response.json();
 }
+
+/** Whether Sunday reminders can work here, and if not, what Jen needs to do. */
+export type ReminderState = "on" | "off" | "denied" | "add-to-home-screen" | "needs-secure-address";
+
+export async function getReminderState(): Promise<ReminderState> {
+	if (!window.isSecureContext || !("serviceWorker" in navigator)) return "needs-secure-address";
+	// iPhone and iPad only offer notifications to the app opened from the Home Screen.
+	if (!("PushManager" in window)) return "add-to-home-screen";
+	if (Notification.permission === "denied") return "denied";
+	const registration = await navigator.serviceWorker.ready;
+	return (await registration.pushManager.getSubscription()) ? "on" : "off";
+}
+
+export async function turnOnReminders(): Promise<ReminderState> {
+	if ((await Notification.requestPermission()) !== "granted") return "denied";
+	const { publicKey } = await (await fetch("/api/push/public-key")).json();
+	const registration = await navigator.serviceWorker.ready;
+	const subscription = await registration.pushManager.subscribe({
+		userVisibleOnly: true,
+		applicationServerKey: base64UrlToBytes(publicKey),
+	});
+	const response = await fetch("/api/push/subscriptions", {
+		method: "POST",
+		headers: { "Content-Type": "application/json" },
+		body: JSON.stringify(subscription),
+	});
+	if (!response.ok) throw new Error(`Couldn't save the reminder setting (${response.status}).`);
+	return "on";
+}
+
+export async function turnOffReminders(): Promise<ReminderState> {
+	const subscription = await (await navigator.serviceWorker.ready).pushManager.getSubscription();
+	if (subscription) {
+		await fetch("/api/push/subscriptions", {
+			method: "DELETE",
+			headers: { "Content-Type": "application/json" },
+			body: JSON.stringify({ endpoint: subscription.endpoint }),
+		});
+		await subscription.unsubscribe();
+	}
+	return "off";
+}
+
+export async function sendTestReminder(): Promise<number> {
+	const response = await fetch("/api/push/test", { method: "POST" });
+	return (await response.json()).delivered;
+}
+
+function base64UrlToBytes(value: string): Uint8Array<ArrayBuffer> {
+	const base64 = (value + "=".repeat((4 - (value.length % 4)) % 4)).replace(/-/g, "+").replace(/_/g, "/");
+	return Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
+}
+
+/** Whether the parent update is drafted every Sunday evening. */
+export async function getParentUpdateEnabled(): Promise<boolean> {
+	return (await (await fetch("/api/parent-update")).json()).enabled;
+}
+
+export async function setParentUpdateEnabled(enabled: boolean): Promise<boolean> {
+	const response = await fetch("/api/parent-update", {
+		method: "PUT",
+		headers: { "Content-Type": "application/json" },
+		body: JSON.stringify({ enabled }),
+	});
+	return (await response.json()).enabled;
+}
