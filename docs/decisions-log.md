@@ -363,3 +363,11 @@ Verified against real data via the chat endpoint: topic detail renders with corr
 **Decision:** The lesson page starts with the title and small chips for the subject, when the lesson is scheduled, and its topic (tap to open). Each numbered section of the plan sits in its own rounded card with the number in a purple badge, and key vocabulary shows as word chips. The slides get their own card with the download button and the slide outline. Claude still writes the plan as plain Markdown in the same eight-part structure; the server wraps each "## n. Heading" section in a card when it draws the page.
 
 **Rationale:** Lodi asked for the lesson plan to look softer and more modern, to match the calendar. Doing it when the page is drawn means every saved plan gets the new look, and Claude's instructions don't change.
+
+---
+
+### 2026-12-11 — Updates show up without reloading twice
+
+**Decision:** The server now tells browsers to always check for a new copy of the page and the service worker (`Cache-Control: no-cache`). Built files under `/assets/` are kept forever, because their names change with each build. The app looks for a new version whenever it's opened or brought back to the front, and hourly while it stays open. When it finds one, it reloads itself.
+
+**Rationale:** Lodi saw the orb copy keep showing an old version. With no caching instructions, browsers guessed how long to keep the page, and the home-screen app only noticed an update on the second load. Jen would have hit the same thing after every deploy.
