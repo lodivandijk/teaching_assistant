@@ -20,6 +20,7 @@ import {
 	turnOnReminders,
 } from "./chatStream";
 import { SunflowerIcon } from "./SunflowerIcon";
+import { canDictate, canReadAloud, readAloud, spokenText, startDictation, stopReading } from "./voice";
 
 /**
  * Chat + viewer shell — see docs/technical-spec.md §1 and product-spec.md
@@ -194,6 +195,41 @@ function App() {
 	const templateInputRef = useRef<HTMLInputElement>(null);
 	const [parentUpdateOn, setParentUpdateOn] = useState<boolean | null>(null);
 	const [reminders, setReminders] = useState<ReminderState | null>(null);
+	const stopDictationRef = useRef<(() => void) | null>(null);
+	const [listening, setListening] = useState(false);
+	const [voiceProblem, setVoiceProblem] = useState<string | null>(null);
+	/** Index of the reply being read aloud, if any. */
+	const [readingIndex, setReadingIndex] = useState<number | null>(null);
+
+	function toggleDictation() {
+		if (listening) {
+			stopDictationRef.current?.();
+			return;
+		}
+		const before = draft.trim();
+		setVoiceProblem(null);
+		setListening(true);
+		stopDictationRef.current = startDictation(
+			(heard) => setDraft(before ? `${before} ${heard.trimStart()}` : heard.trimStart()),
+			(problem) => {
+				stopDictationRef.current = null;
+				setListening(false);
+				if (problem) setVoiceProblem(problem);
+			},
+		);
+	}
+
+	function toggleReading(index: number, text: string) {
+		if (readingIndex === index) {
+			stopReading();
+			setReadingIndex(null);
+			return;
+		}
+		setReadingIndex(index);
+		readAloud(spokenText(renderMarkdown(text)), () =>
+			setReadingIndex((current) => (current === index ? null : current)),
+		);
+	}
 	const [reminderMessage, setReminderMessage] = useState<string | null>(null);
 
 	async function changeReminders(action: () => Promise<ReminderState>) {
@@ -241,6 +277,8 @@ function App() {
 	async function loadChat(id: string) {
 		try {
 			const chat = await openConversation(id);
+			stopReading();
+			setReadingIndex(null);
 			setConversationId(chat.id);
 			setMessages(chat.messages);
 			const lastViewer = [...chat.messages].reverse().find((m) => m.viewer)?.viewer;
@@ -253,6 +291,8 @@ function App() {
 	}
 
 	function startNewChat() {
+		stopReading();
+		setReadingIndex(null);
 		setConversationId(null);
 		setMessages([]);
 		setViewerHtml(EMPTY_VIEWER);
@@ -326,6 +366,7 @@ function App() {
 		event.preventDefault();
 		const message = draft.trim();
 		if (!message) return;
+		stopDictationRef.current?.();
 		setDraft("");
 		void sendMessage(message);
 	}
@@ -534,9 +575,24 @@ function App() {
 												dangerouslySetInnerHTML={{ __html: renderMarkdown(message.text) }}
 											/>
 										)}
-										<time className="chat-time" dateTime={message.at}>
-											{messageTime(message.at)}
-										</time>
+										<div className="chat-meta">
+											<time className="chat-time" dateTime={message.at}>
+												{messageTime(message.at)}
+											</time>
+											{canReadAloud &&
+												message.role === "assistant" &&
+												!(sending && index === messages.length - 1) && (
+													<button
+														type="button"
+														className={`read-aloud ${readingIndex === index ? "read-aloud-on" : ""}`}
+														aria-label={readingIndex === index ? "Stop reading" : "Read aloud"}
+														title={readingIndex === index ? "Stop reading" : "Read aloud"}
+														onClick={() => toggleReading(index, message.text)}
+													>
+														{readingIndex === index ? "■ Stop" : "🔊 Read aloud"}
+													</button>
+												)}
+										</div>
 									</div>
 								) : null,
 							)}
@@ -547,14 +603,31 @@ function App() {
 								</div>
 							)}
 						</div>
+						{voiceProblem && <div className="voice-problem">{voiceProblem}</div>}
 						<form className="chat-input" onSubmit={handleSend}>
 							<input
 								type="text"
 								value={draft}
 								onChange={(event) => setDraft(event.target.value)}
-								placeholder="Let's plan a rainforest topic for term 3..."
+								placeholder={listening ? "Listening… tap the mic again to stop" : "Let's plan a rainforest topic for term 3..."}
 								disabled={sending}
 							/>
+							{canDictate && (
+								<button
+									type="button"
+									className={`mic-button ${listening ? "mic-button-on" : ""}`}
+									onClick={toggleDictation}
+									disabled={sending}
+									aria-label={listening ? "Stop listening" : "Speak your message"}
+									aria-pressed={listening}
+									title={listening ? "Stop listening" : "Speak your message"}
+								>
+									<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+										<rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor" />
+										<path d="M6 11a6 6 0 0 0 12 0M12 17v4M9 21h6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+									</svg>
+								</button>
+							)}
 							<button type="submit" className="send-button" disabled={sending || !draft.trim()} aria-label="Send">
 								<SunflowerIcon />
 							</button>

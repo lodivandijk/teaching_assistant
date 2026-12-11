@@ -371,3 +371,11 @@ Verified against real data via the chat endpoint: topic detail renders with corr
 **Decision:** The server now tells browsers to always check for a new copy of the page and the service worker (`Cache-Control: no-cache`). Built files under `/assets/` are kept forever, because their names change with each build. The app looks for a new version whenever it's opened or brought back to the front, and hourly while it stays open. When it finds one, it reloads itself.
 
 **Rationale:** Lodi saw the orb copy keep showing an old version. With no caching instructions, browsers guessed how long to keep the page, and the home-screen app only noticed an update on the second load. Jen would have hit the same thing after every deploy.
+
+---
+
+### 2026-12-11 — Voice: speak a message, and hear replies read aloud
+
+**Decision:** A microphone button next to the message box lets Jen speak instead of type. Her words fill the box as she talks, and she checks them before sending. Every reply has a "Read aloud" button that reads it in a British voice; tapping it again stops it, and starting another reply stops the first. Both use the device's built-in speech recognition and voices (`SpeechRecognition` and `speechSynthesis`, set to en-GB), so there is no new service or cost. Read-aloud leaves out emoji and WhatsApp's asterisks. The microphone only appears on a secure (https) address where the browser supports it; elsewhere the keyboard's own microphone key still works. Hands-free back-and-forth conversation is not built yet.
+
+**Rationale:** Lodi chose these two to start. Built-in speech keeps everything on the device and needs no new account. Spoken words become text exactly like typed ones, so the rule about no children's data is unchanged. Speaking a name by accident is easier than typing one, but the text appears for her to check before it's sent.

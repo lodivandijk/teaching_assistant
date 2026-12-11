@@ -65,6 +65,8 @@ iPhone and iPad only allow notifications from a secure site added to the
 Home Screen. With Tailscale, `tailscale serve --bg 8080` on the server
 gives `https://<machine>.<tailnet>.ts.net`. Open that on the iPad, add it
 to the Home Screen, then turn the reminder on from the sidebar.
+The same https address also enables the microphone button in the chat
+(dictation). Reading replies aloud works on any address.
 
 ### Backups
 
