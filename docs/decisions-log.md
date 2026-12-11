@@ -318,3 +318,11 @@ Verified against real data via the chat endpoint: topic detail renders with corr
 **Decision:** Added Anthropic's `web_fetch` server tool (`web_fetch_20250910`) beside web search: up to 5 pages per message, each capped at 20k tokens. Claude reads a link Jen pastes, and can open a search result to check it before recommending it. When a saved chat is loaded again, each fetched page is replaced by a one-line note giving its address, and that message's thinking blocks are dropped.
 
 **Rationale:** Anthropic Java SDK 2.34 reads a saved fetch result back as the wrong type, and the API then rejects the next message in that chat. Removing the page fixes that, and it also stops whole pages being resent with every later message. The note matters: without it, Claude can't see that it read the page and wrongly decides it made the content up. The API won't accept edited thinking, so a message we change has to lose its thinking.
+
+---
+
+### 2026-12-11 — Deploy to the greenhouse Raspberry Pi with a script from the Mac
+
+**Decision:** The app runs on the Raspberry Pi that already hosts the greenhouse app, under Docker Compose in `/opt/teaching-assistant`, on port 8081 (greenhouse has 8080; the host port is now the `APP_PORT` setting). `scripts/deploy.sh`, run by hand from the Mac over Tailscale, copies the committed code to the Pi, builds the image there and restarts the app, keeping the image that was running as `teaching-assistant-app:previous` for a one-step rollback. No CI/CD pipeline, self-hosted runner or image registry for now.
+
+**Rationale:** It matches how greenhouse is deployed (manual, from a clean commit, over Tailscale), so there is one way of working for both apps and nothing on the Pi listens to GitHub. Building on the Pi is slow but needs no registry or cross-platform build. An automated pipeline can be added later on top of the same Compose setup if manual deploys become a chore.

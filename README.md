@@ -62,6 +62,73 @@ gunzip -c backups/<file>.sql.gz | docker compose exec -T postgres psql -U teachi
 
 Restore into an empty database: the dump recreates the tables.
 
+## Raspberry Pi
+
+The app runs on the greenhouse Raspberry Pi (`ssh greenhouse-pi`, Tailscale
+IP `100.77.67.92`, Debian 13 arm64), next to the greenhouse app. Greenhouse
+already uses port 8080, so this app uses **8081**. Deploys are run by hand
+from the Mac with `scripts/deploy.sh`; `git push` alone changes nothing on
+the Pi.
+
+### One-time setup
+
+1. Check there is room for a second Java app and Postgres:
+
+   ```sh
+   ssh greenhouse-pi 'free -h; df -h /'
+   ```
+
+2. Install Docker and let the SSH user run it without sudo (log out and
+   back in afterwards):
+
+   ```sh
+   ssh greenhouse-pi 'curl -fsSL https://get.docker.com | sudo sh && sudo usermod -aG docker $USER'
+   ```
+
+3. Create the app directory and its `.env`:
+
+   ```sh
+   ssh greenhouse-pi 'sudo mkdir -p /opt/teaching-assistant && sudo chown $USER: /opt/teaching-assistant'
+   ssh greenhouse-pi 'nano /opt/teaching-assistant/.env && chmod 600 /opt/teaching-assistant/.env'
+   ```
+
+   It needs `ANTHROPIC_API_KEY=...`, `DB_PASSWORD=...` and `APP_PORT=8081`.
+
+Docker starts on boot and the containers restart themselves, so the app
+comes back after a reboot.
+
+### Deploy
+
+```sh
+./scripts/deploy.sh
+```
+
+It refuses to run with uncommitted changes, copies the committed code to
+`/opt/teaching-assistant`, builds the image on the Pi and restarts the app.
+The first build takes a while on the Pi. A failed build leaves the running
+app alone. The database, `.env` and `backups/` are never touched.
+
+### Check
+
+```sh
+ssh greenhouse-pi 'cat /opt/teaching-assistant/DEPLOYED_COMMIT.txt'
+curl http://100.77.67.92:8081/api/conversations
+ssh greenhouse-pi 'cd /opt/teaching-assistant && docker compose logs --tail 100 app'
+```
+
+Open `http://100.77.67.92:8081` on the iPad.
+
+### Roll back (one step only)
+
+```sh
+ssh greenhouse-pi 'cd /opt/teaching-assistant && docker image tag teaching-assistant-app:previous teaching-assistant-app:latest && docker compose up -d --no-build app'
+```
+
+This swaps the app back to the image that ran before the last deploy. It
+doesn't undo database migrations, so check whether the release added one
+first. The code in `/opt/teaching-assistant` stays at the newer commit
+until the next deploy.
+
 ## Local development
 
 See `backend/README.md` and `client/README.md`. In short: run Postgres,
