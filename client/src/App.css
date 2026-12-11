@@ -1033,16 +1033,16 @@ body {
 	padding: 0;
 }
 
+/* Listening: still white, with a red icon and a soft pulsing ring. */
 .mic-button-on {
-	background: #e5484d;
-	border-color: #e5484d;
-	color: #fff;
-	animation: mic-pulse 1.4s ease-in-out infinite;
+	border-color: #f3b4b6;
+	color: #d93d42;
+	animation: mic-pulse 1.6s ease-in-out infinite;
 }
 
 @keyframes mic-pulse {
-	0%, 100% { box-shadow: 0 0 0 0 rgb(229 72 77 / 45%); }
-	50% { box-shadow: 0 0 0 6px rgb(229 72 77 / 0%); }
+	0%, 100% { box-shadow: 0 0 0 0 rgb(229 72 77 / 22%); }
+	50% { box-shadow: 0 0 0 5px rgb(229 72 77 / 0%); }
 }
 
 .voice-problem {
