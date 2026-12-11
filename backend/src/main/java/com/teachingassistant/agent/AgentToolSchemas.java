@@ -334,7 +334,10 @@ final class AgentToolSchemas {
 								"from", dateProp("Optional. Override the start."),
 								"to", dateProp("Optional. Override the end."),
 								"allSlots", Map.of("type", "boolean", "description",
-										"Optional. Show every lesson slot (Maths, English too), not just the topics' own.")),
+										"Optional. Show every lesson slot (Maths, English too), not just the topics' own."),
+								"slotTypes", Map.of("type", "array", "items", Map.of("type", "string"), "description",
+										"Optional. Show only these slot types, e.g. [\"Maths\"] when Jen asks for just"
+												+ " the Maths slots. Overrides allSlots and the topics' own.")),
 						List.of("date")),
 				tool(
 						"render_topic_detail",

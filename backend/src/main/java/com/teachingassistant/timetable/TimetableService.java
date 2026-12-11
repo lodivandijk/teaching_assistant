@@ -456,7 +456,8 @@ public class TimetableService {
 	 * around {@code date}; single INSET days show inside it.
 	 */
 	@Transactional(readOnly = true)
-	public String renderTermView(LocalDate date, LocalDate fromOverride, LocalDate toOverride, boolean allSlots) {
+	public String renderTermView(
+			LocalDate date, LocalDate fromOverride, LocalDate toOverride, boolean allSlots, List<String> onlySlotTypes) {
 		AcademicYear year = academicYearRepository.findAll().stream()
 				.filter(y -> !date.isBefore(y.getStartDate()) && !date.isAfter(y.getEndDate()))
 				.findFirst()
@@ -493,7 +494,13 @@ public class TimetableService {
 
 		// Which slot types get a column: the topics' own, plus any holding one of their lessons.
 		Set<UUID> typeIds = new HashSet<>();
-		if (allSlots) {
+		if (onlySlotTypes != null && !onlySlotTypes.isEmpty()) {
+			for (String name : onlySlotTypes) {
+				typeIds.add(slotTypeRepository.findByNameIgnoreCase(name.strip())
+						.orElseThrow(() -> new IllegalArgumentException("No slot type called \"" + name + "\"."))
+						.getId());
+			}
+		} else if (allSlots) {
 			slots.stream().filter(sl -> sl.getSlotType().isPlannable()).forEach(sl -> typeIds.add(sl.getSlotType().getId()));
 		} else {
 			topics.forEach(t -> t.getSlotTypes().forEach(st -> typeIds.add(st.getId())));
@@ -502,14 +509,17 @@ public class TimetableService {
 					.forEach(l -> typeIds.add(l.getSlot().getSlotType().getId()));
 		}
 
-		StringBuilder html = new StringBuilder("<p class=\"eyebrow\">Half term</p>\n\n<h1 class=\"doc-title\">")
+		// Filtered to some subjects: only the topics taught in them get a band.
+		List<Topic> shownTopics = onlySlotTypes == null || onlySlotTypes.isEmpty() ? topics
+				: topics.stream().filter(t -> t.getSlotTypes().stream().anyMatch(st -> typeIds.contains(st.getId()))).toList();
+		StringBuilder html = new StringBuilder("<h1 class=\"doc-title term-title\">Half term <span>")
 				.append(start.format(SHORT_DATE)).append(" – ")
-				.append((lastFriday.isBefore(end) ? lastFriday : end).format(TITLE_DATE)).append("</h1>\n\n");
+				.append((lastFriday.isBefore(end) ? lastFriday : end).format(TITLE_DATE)).append("</span></h1>\n\n");
 
-		if (topics.isEmpty()) {
+		if (shownTopics.isEmpty()) {
 			html.append("<p class=\"doc-meta\">No topics planned for these weeks yet.</p>\n\n");
 		}
-		for (Topic topic : topics) {
+		for (Topic topic : shownTopics) {
 			String taughtIn = topic.getSlotTypes().stream().map(SlotType::getName).sorted().collect(Collectors.joining(", "));
 			html.append("<a class=\"term-band\" href=\"app:topic:").append(topic.getId()).append("\"><strong>")
 					.append(escape(topic.getTitle())).append("</strong><span>")
@@ -536,10 +546,16 @@ public class TimetableService {
 		}
 
 		int written = 0, outline = 0, free = 0;
-		StringBuilder grid = new StringBuilder("<div class=\"calendar-scroll\"><table class=\"cal term\">\n<thead><tr><th class=\"cal-time\"></th>");
+		// Two header rows: each weekday once across its columns, then subject and time per column.
+		StringBuilder grid = new StringBuilder("<table class=\"cal term\">\n<thead><tr><th class=\"cal-time\" rowspan=\"2\"></th>");
+		Map<DayOfWeek, Long> perDay = columns.values().stream()
+				.collect(Collectors.groupingBy(Column::day, java.util.TreeMap::new, Collectors.counting()));
+		perDay.forEach((day, count) -> grid.append("<th class=\"term-day\" colspan=\"").append(count).append("\">")
+				.append(capitalize(day)).append("</th>"));
+		grid.append("</tr>\n<tr>");
 		for (Column c : columns.values()) {
-			grid.append("<th><span class=\"cal-day\">").append(capitalize(c.day())).append(' ').append(c.start())
-					.append("</span><span class=\"cal-date\">").append(escape(c.type().getName())).append("</span></th>");
+			grid.append("<th class=\"term-col\"><span class=\"term-subject\">").append(escape(c.type().getName()))
+					.append("</span><span class=\"term-start\">").append(c.start()).append("</span></th>");
 		}
 		grid.append("</tr></thead>\n<tbody>\n");
 		int week = 1;
@@ -576,7 +592,7 @@ public class TimetableService {
 			}
 			grid.append("</tr>\n");
 		}
-		grid.append("</tbody>\n</table></div>\n");
+		grid.append("</tbody>\n</table>\n");
 
 		html.append("<p class=\"doc-meta\">").append(written).append(" written · ").append(outline)
 				.append(" outline only · ").append(free).append(" free</p>\n");
@@ -585,7 +601,7 @@ public class TimetableService {
 				.append("\"></i>Written</span><span><i class=\"term-outline-key\"></i>Outline only</span>")
 				.append("<span><i class=\"term-free-key\"></i>Free</span></p>\n");
 
-		for (Topic topic : topics) {
+		for (Topic topic : shownTopics) {
 			List<String> uncovered = topic.getObjectives().stream()
 					.filter(o -> lessonObjectiveRepository.findByTopicObjectiveId(o.getId()).isEmpty())
 					.map(TopicObjective::getObjective)

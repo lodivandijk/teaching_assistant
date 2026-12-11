@@ -199,7 +199,8 @@ class ToolDispatcher {
 			}
 			case "render_week_calendar" -> timetableService.renderWeekCalendarMarkdown(in.requireDate("weekStart"));
 			case "render_term_view" -> timetableService.renderTermView(
-					in.requireDate("date"), in.optDate("from"), in.optDate("to"), in.optBoolean("allSlots"));
+					in.requireDate("date"), in.optDate("from"), in.optDate("to"), in.optBoolean("allSlots"),
+					in.optStringList("slotTypes"));
 			case "create_academic_year" -> {
 				AcademicYear year = curriculumService.createAcademicYear(
 						in.requireString("label"), in.requireDate("startDate"), in.requireDate("endDate"));

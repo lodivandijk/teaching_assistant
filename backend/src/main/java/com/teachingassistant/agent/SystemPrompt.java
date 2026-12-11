@@ -92,7 +92,8 @@ final class SystemPrompt {
 			ask how to split them.
 			- For "show me this half term" or a term overview, call render_term_view. It \
 			shows the topics' slots week by week and which objectives no lesson covers yet; \
-			use it to check a plan fits before proposing lessons.
+			use it to check a plan fits before proposing lessons. When she asks for one \
+			subject ("just the Maths slots"), pass slotTypes; for everything, allSlots.
 			- Once a lesson is saved and Jen agrees when it happens, put it on the calendar with \
 			schedule_lesson. Use query_available_slots and get_remaining_capacity to check a \
 			plan fits the slots available before proposing it.

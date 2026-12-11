@@ -1121,3 +1121,55 @@ body {
 	margin: 0.3rem 0 0;
 	padding-left: 1.1rem;
 }
+
+/* Term view title: "Half term" and its dates on one line, one size. */
+.term-title span {
+	font-weight: 400;
+	opacity: 0.7;
+}
+
+/* Term view headings: the weekday once over its columns, then subject and
+   start time, never wrapping; a wide term scrolls sideways instead. */
+.cal.term {
+	table-layout: auto;
+}
+
+.cal.term thead th {
+	white-space: nowrap;
+	padding: 2px 8px;
+}
+
+.cal.term .term-day {
+	font-size: 0.72rem;
+	letter-spacing: 0.06em;
+	text-transform: uppercase;
+	opacity: 0.6;
+	border-bottom: 1px solid var(--border);
+	border-radius: 0;
+}
+
+.term-subject {
+	display: block;
+	font-weight: 600;
+}
+
+.term-start {
+	display: block;
+	font-size: 0.72rem;
+	opacity: 0.6;
+	font-variant-numeric: tabular-nums;
+}
+
+.cal.term td {
+	min-width: 6.5rem;
+}
+
+/* Keep the week labels in view while a wide term scrolls sideways. */
+.cal.term .cal-time {
+	position: sticky;
+	left: 0;
+	z-index: 1;
+	background: canvas;
+	opacity: 1;
+	color: color-mix(in srgb, canvastext 60%, transparent);
+}

@@ -387,3 +387,11 @@ Verified against real data via the chat endpoint: topic detail renders with corr
 **Decision:** A new half-term page shows weeks down the side and one column per recurring lesson slot of the topics running then (for example Mon 13:50 Science, Tue and Fri 13:50 Topic). Each tile is written, outline only, free, cancelled or an INSET day, and objectives no lesson covers yet are listed underneath. A half term runs between holidays of two or more school days, so single INSET days show inside it. Topics now record which slot types they're taught in (`topic_slot_type`, V7 migration); the assistant asks when a topic is created. Jen asks "show me this half term" and the assistant calls `render_term_view`.
 
 **Rationale:** Lodi chose to ask when the topic is created over guessing from lessons or showing every slot. It gives the term view something to show before any lesson exists, and lets the coming topic outline place lessons only in the right slots. The outline (step 2 of the plan) builds on this next.
+
+---
+
+### 2026-12-11 — Term view: one-line title, grouped headings, subject filter
+
+**Decision:** The term view's title reads "Half term 4 Jan – 12 February 2027" on one line at one size. Column headings show each weekday once across its columns, then the subject with its start time underneath, without wrapping; a wide grid scrolls sideways with the week labels pinned on the left. Jen can ask for one subject ("just the Maths slots"), which shows only those slots and only the topics taught in them.
+
+**Rationale:** Lodi found the three-part headings wrapped badly in the full view, and that asking for Maths alone still showed every slot.
