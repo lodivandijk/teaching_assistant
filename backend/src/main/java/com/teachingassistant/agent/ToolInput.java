@@ -57,6 +57,27 @@ final class ToolInput {
 		return value == null ? null : LocalTime.parse(value);
 	}
 
+	boolean optBoolean(String key) {
+		JsonValue value = raw.get(key);
+		return value != null && Boolean.TRUE.equals(value.asBoolean().orElse(null));
+	}
+
+	/** A list of strings, or null when the field is absent. */
+	java.util.List<String> optStringList(String key) {
+		JsonValue value = raw.get(key);
+		if (value == null) {
+			return null;
+		}
+		@SuppressWarnings("unchecked")
+		java.util.List<JsonValue> items = (java.util.List<JsonValue>) value.asArray().orElse(null);
+		if (items == null) {
+			throw new IllegalArgumentException(key + " must be a list");
+		}
+		return items.stream()
+				.map(JsonValue::asStringOrThrow)
+				.toList();
+	}
+
 	/** Raw access for fields needing custom parsing (e.g. arrays) beyond the typed helpers above. */
 	JsonValue rawField(String key) {
 		return raw.get(key);

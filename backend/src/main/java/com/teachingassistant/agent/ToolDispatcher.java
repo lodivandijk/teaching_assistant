@@ -198,6 +198,8 @@ class ToolDispatcher {
 				yield json(Map.of("unlinked", "true"));
 			}
 			case "render_week_calendar" -> timetableService.renderWeekCalendarMarkdown(in.requireDate("weekStart"));
+			case "render_term_view" -> timetableService.renderTermView(
+					in.requireDate("date"), in.optDate("from"), in.optDate("to"), in.optBoolean("allSlots"));
 			case "create_academic_year" -> {
 				AcademicYear year = curriculumService.createAcademicYear(
 						in.requireString("label"), in.requireDate("startDate"), in.requireDate("endDate"));
@@ -228,10 +230,12 @@ class ToolDispatcher {
 						in.requireString("title"),
 						in.requireDate("startDate"),
 						in.requireDate("endDate"),
-						in.optString("summary"));
+						in.optString("summary"),
+						in.optStringList("slotTypes"));
 				yield json(Map.of(
 						"id", topic.getId().toString(),
-						"title", topic.getTitle()));
+						"title", topic.getTitle(),
+						"taughtIn", CurriculumService.slotTypeNames(topic)));
 			}
 			case "update_topic" -> {
 				Topic topic = curriculumService.updateTopic(
@@ -239,8 +243,12 @@ class ToolDispatcher {
 						in.optString("title"),
 						in.optDate("startDate"),
 						in.optDate("endDate"),
-						in.optString("summary"));
-				yield json(Map.of("id", topic.getId().toString(), "title", topic.getTitle()));
+						in.optString("summary"),
+						in.optStringList("slotTypes"));
+				yield json(Map.of(
+						"id", topic.getId().toString(),
+						"title", topic.getTitle(),
+						"taughtIn", CurriculumService.slotTypeNames(topic)));
 			}
 			case "update_topic_notes" -> {
 				Topic topic = curriculumService.appendTopicNotes(in.requireUuid("topicId"), in.requireString("note"));
@@ -307,7 +315,8 @@ class ToolDispatcher {
 		return toolName.equals("list_topics")
 				|| toolName.equals("render_topic_detail")
 				|| toolName.equals("render_lesson_detail")
-				|| toolName.equals("render_week_calendar");
+				|| toolName.equals("render_week_calendar")
+				|| toolName.equals("render_term_view");
 	}
 
 	@SuppressWarnings("unchecked")

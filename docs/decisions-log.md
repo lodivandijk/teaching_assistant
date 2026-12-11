@@ -379,3 +379,11 @@ Verified against real data via the chat endpoint: topic detail renders with corr
 **Decision:** A microphone button next to the message box lets Jen speak instead of type. Her words fill the box as she talks, and she checks them before sending. Every reply has a "Read aloud" button that reads it in a British voice; tapping it again stops it, and starting another reply stops the first. Both use the device's built-in speech recognition and voices (`SpeechRecognition` and `speechSynthesis`, set to en-GB), so there is no new service or cost. Read-aloud leaves out emoji and WhatsApp's asterisks. The microphone only appears on a secure (https) address where the browser supports it; elsewhere the keyboard's own microphone key still works. Hands-free back-and-forth conversation is not built yet.
 
 **Rationale:** Lodi chose these two to start. Built-in speech keeps everything on the device and needs no new account. Spoken words become text exactly like typed ones, so the rule about no children's data is unchanged. Speaking a name by accident is easier than typing one, but the text appears for her to check before it's sent.
+
+---
+
+### 2026-12-11 — Term view, and topics record which slots they're taught in
+
+**Decision:** A new half-term page shows weeks down the side and one column per recurring lesson slot of the topics running then (for example Mon 13:50 Science, Tue and Fri 13:50 Topic). Each tile is written, outline only, free, cancelled or an INSET day, and objectives no lesson covers yet are listed underneath. A half term runs between holidays of two or more school days, so single INSET days show inside it. Topics now record which slot types they're taught in (`topic_slot_type`, V7 migration); the assistant asks when a topic is created. Jen asks "show me this half term" and the assistant calls `render_term_view`.
+
+**Rationale:** Lodi chose to ask when the topic is created over guessing from lessons or showing every slot. It gives the term view something to show before any lesson exists, and lets the coming topic outline place lessons only in the right slots. The outline (step 2 of the plan) builds on this next.

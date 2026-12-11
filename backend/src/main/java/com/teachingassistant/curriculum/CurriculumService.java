@@ -90,7 +90,8 @@ public class CurriculumService {
 	// ---- Topics --------------------------------------------------------
 
 	public Topic createTopic(
-			UUID academicYearId, String title, LocalDate startDate, LocalDate endDate, String summary) {
+			UUID academicYearId, String title, LocalDate startDate, LocalDate endDate, String summary,
+			List<String> slotTypeNames) {
 		AcademicYear year = resolveAcademicYear(academicYearId);
 		Topic topic = Topic.builder()
 				.academicYear(year)
@@ -99,16 +100,39 @@ public class CurriculumService {
 				.endDate(endDate)
 				.summary(summary)
 				.build();
+		if (slotTypeNames != null) {
+			topic.setSlotTypes(resolveSlotTypes(slotTypeNames));
+		}
 		return topicRepository.save(topic);
 	}
 
-	public Topic updateTopic(UUID topicId, String title, LocalDate startDate, LocalDate endDate, String summary) {
+	public Topic updateTopic(
+			UUID topicId, String title, LocalDate startDate, LocalDate endDate, String summary,
+			List<String> slotTypeNames) {
 		Topic topic = getTopic(topicId);
+		if (slotTypeNames != null) {
+			topic.getSlotTypes().clear();
+			topic.getSlotTypes().addAll(resolveSlotTypes(slotTypeNames));
+		}
 		if (title != null) topic.setTitle(title);
 		if (startDate != null) topic.setStartDate(startDate);
 		if (endDate != null) topic.setEndDate(endDate);
 		if (summary != null) topic.setSummary(summary);
 		return topicRepository.save(topic);
+	}
+
+	private java.util.Set<SlotType> resolveSlotTypes(List<String> names) {
+		java.util.Set<SlotType> types = new java.util.HashSet<>();
+		for (String name : names) {
+			SlotType type = slotTypeRepository.findByNameIgnoreCase(name.strip())
+					.orElseThrow(() -> new IllegalArgumentException("No slot type called \"" + name
+							+ "\". Check list_slot_types, or add it first."));
+			if (!type.isPlannable()) {
+				throw new IllegalArgumentException(type.getName() + " is a routine slot and never holds lessons.");
+			}
+			types.add(type);
+		}
+		return types;
 	}
 
 	public Topic appendTopicNotes(UUID topicId, String note) {
@@ -268,6 +292,7 @@ public class CurriculumService {
 				.append(topic.getStartDate())
 				.append(" – ")
 				.append(topic.getEndDate())
+				.append(topic.getSlotTypes().isEmpty() ? "" : " · taught in " + slotTypeNames(topic))
 				.append("</p>\n\n");
 		if (topic.getSummary() != null && !topic.getSummary().isBlank()) {
 			html.append("<p class=\"doc-summary\">").append(topic.getSummary()).append("</p>\n\n");
@@ -407,6 +432,11 @@ public class CurriculumService {
 			out.append("\n</section>\n\n");
 		}
 		return out.toString();
+	}
+
+	/** e.g. "Science, Topic", for display. */
+	public static String slotTypeNames(Topic topic) {
+		return topic.getSlotTypes().stream().map(SlotType::getName).sorted().collect(java.util.stream.Collectors.joining(", "));
 	}
 
 	private String subjectChipHtml(String subjectName) {

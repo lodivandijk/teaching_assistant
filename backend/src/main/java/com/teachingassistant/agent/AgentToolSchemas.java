@@ -224,7 +224,10 @@ final class AgentToolSchemas {
 								"title", stringProp("e.g. \"Rainforest\", \"Maths — Division\"."),
 								"startDate", dateProp("Start of this topic's window."),
 								"endDate", dateProp("End of this topic's window."),
-								"summary", stringProp("Optional short prose description.")),
+								"summary", stringProp("Optional short prose description."),
+								"slotTypes", Map.of("type", "array", "items", Map.of("type", "string"),
+										"description", "Optional. The timetable slot types it's taught in, e.g."
+												+ " [\"Science\", \"Topic\"]. Ask Jen when creating a topic.")),
 						List.of("title", "startDate", "endDate")),
 				tool(
 						"update_topic",
@@ -235,7 +238,10 @@ final class AgentToolSchemas {
 								"title", stringProp("Optional new title."),
 								"startDate", dateProp("Optional new start date."),
 								"endDate", dateProp("Optional new end date."),
-								"summary", stringProp("Optional new summary.")),
+								"summary", stringProp("Optional new summary."),
+								"slotTypes", Map.of("type", "array", "items", Map.of("type", "string"),
+										"description", "Optional. Replaces the whole list. The timetable slot types it's taught in, e.g."
+												+ " [\"Science\", \"Topic\"].")),
 						List.of("topicId")),
 				tool(
 						"update_topic_notes",
@@ -317,6 +323,19 @@ final class AgentToolSchemas {
 												+ " planned\".",
 						props("academicYearId", uuidProp("Optional. Defaults to all years.")),
 						List.of()),
+				tool(
+						"render_term_view",
+						"Render a half term at a glance: weeks down the side, the lesson slots of the"
+								+ " topics running then, each marked written, outline only (title, no plan),"
+								+ " free, cancelled or holiday, plus objectives no lesson covers yet. Use for"
+								+ " \"show me this half term\" and when planning a topic's lessons.",
+						props(
+								"date", dateProp("Any date in the half term. The half term's ends come from the saved holidays."),
+								"from", dateProp("Optional. Override the start."),
+								"to", dateProp("Optional. Override the end."),
+								"allSlots", Map.of("type", "boolean", "description",
+										"Optional. Show every lesson slot (Maths, English too), not just the topics' own.")),
+						List.of("date")),
 				tool(
 						"render_topic_detail",
 						"Render one topic's full document: summary, objectives with status, lessons,"

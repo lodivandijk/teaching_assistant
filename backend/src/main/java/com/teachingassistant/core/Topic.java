@@ -77,4 +77,13 @@ public class Topic {
 	@Builder.Default
 	@OneToMany(mappedBy = "topic", cascade = CascadeType.ALL, orphanRemoval = true)
 	private List<Lesson> lessons = new ArrayList<>();
+
+	/** The timetable slots it's taught in, e.g. Science and Topic. Shapes the term view. */
+	@Builder.Default
+	@jakarta.persistence.ManyToMany
+	@jakarta.persistence.JoinTable(
+			name = "topic_slot_type",
+			joinColumns = @jakarta.persistence.JoinColumn(name = "topic_id"),
+			inverseJoinColumns = @jakarta.persistence.JoinColumn(name = "slot_type_id"))
+	private java.util.Set<SlotType> slotTypes = new java.util.HashSet<>();
 }

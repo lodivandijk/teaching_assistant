@@ -85,6 +85,14 @@ final class SystemPrompt {
 			check list_slot_types (add any new ones Jen needs), set_timetable_template, add \
 			holidays, then generate_slots_for_year. To change the timetable part-way through \
 			the year, set a new template and regenerate with fromDate.
+			- When you create a topic, ask which timetable slots it will be taught in (for \
+			example Science and Topic), or suggest the obvious ones for her to confirm, and \
+			save them as slotTypes. If an existing topic has none, work them out from its \
+			lessons and ask her to confirm. If two topics share slot types in the same weeks, \
+			ask how to split them.
+			- For "show me this half term" or a term overview, call render_term_view. It \
+			shows the topics' slots week by week and which objectives no lesson covers yet; \
+			use it to check a plan fits before proposing lessons.
 			- Once a lesson is saved and Jen agrees when it happens, put it on the calendar with \
 			schedule_lesson. Use query_available_slots and get_remaining_capacity to check a \
 			plan fits the slots available before proposing it.

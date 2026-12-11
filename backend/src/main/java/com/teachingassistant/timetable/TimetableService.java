@@ -17,6 +17,10 @@ import com.teachingassistant.core.SubjectCategory;
 import com.teachingassistant.core.TemplateSlot;
 import com.teachingassistant.core.TimetableTemplate;
 import com.teachingassistant.core.TimetableTemplateRepository;
+import com.teachingassistant.core.Topic;
+import com.teachingassistant.core.TopicObjective;
+import com.teachingassistant.core.TopicRepository;
+import com.teachingassistant.core.LessonObjectiveRepository;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalTime;
@@ -56,6 +60,8 @@ public class TimetableService {
 	private final SlotTypeRepository slotTypeRepository;
 	private final LessonRepository lessonRepository;
 	private final EventRepository eventRepository;
+	private final TopicRepository topicRepository;
+	private final LessonObjectiveRepository lessonObjectiveRepository;
 
 	// ---- Slot types ----------------------------------------------------
 
@@ -435,6 +441,170 @@ public class TimetableService {
 		}
 		html.append("</p>\n");
 		return html.toString();
+	}
+
+	// ---- Term view -----------------------------------------------------
+
+	private static final DateTimeFormatter SHORT_DATE = DateTimeFormatter.ofPattern("d MMM");
+
+	/**
+	 * A half term at a glance: weeks down the side, one column per recurring
+	 * lesson slot (e.g. "Mon 13:50 Science") of the topics running then, each
+	 * cell written (lesson with a plan), outline (lesson with only a title),
+	 * free, cancelled or a holiday. Then the objectives no lesson covers.
+	 * The half term runs between the holidays of two or more school days
+	 * around {@code date}; single INSET days show inside it.
+	 */
+	@Transactional(readOnly = true)
+	public String renderTermView(LocalDate date, LocalDate fromOverride, LocalDate toOverride, boolean allSlots) {
+		AcademicYear year = academicYearRepository.findAll().stream()
+				.filter(y -> !date.isBefore(y.getStartDate()) && !date.isAfter(y.getEndDate()))
+				.findFirst()
+				.orElseThrow(() -> new IllegalArgumentException("No academic year covers " + date));
+		List<Holiday> holidays = holidayRepository.findByAcademicYearId(year.getId());
+		List<Holiday> breaks = holidays.stream().filter(h -> schoolDays(h.getStartDate(), h.getEndDate()) >= 2).toList();
+		LocalDate from = year.getStartDate();
+		LocalDate to = year.getEndDate();
+		for (Holiday b : breaks) {
+			if (b.getEndDate().isBefore(date) && !b.getEndDate().plusDays(1).isBefore(from)) {
+				from = b.getEndDate().plusDays(1);
+			}
+			if (b.getStartDate().isAfter(date) && !b.getStartDate().minusDays(1).isAfter(to)) {
+				to = b.getStartDate().minusDays(1);
+			}
+		}
+		if (fromOverride != null) from = fromOverride;
+		if (toOverride != null) to = toOverride;
+		while (from.getDayOfWeek() == DayOfWeek.SATURDAY || from.getDayOfWeek() == DayOfWeek.SUNDAY) {
+			from = from.plusDays(1);
+		}
+		LocalDate firstMonday = from.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
+		LocalDate lastFriday = to.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)).plusDays(4);
+		final LocalDate start = from;
+		final LocalDate end = to;
+
+		List<Topic> topics = topicRepository.findByAcademicYearIdOrderByStartDateAsc(year.getId()).stream()
+				.filter(t -> !t.getEndDate().isBefore(start) && !t.getStartDate().isAfter(end))
+				.toList();
+		List<Slot> slots = slotRepository.findByDateBetweenOrderByDateAscStartTimeAsc(start, end);
+		Map<UUID, Lesson> lessonBySlot = lessonRepository
+				.findBySlotDateBetweenOrderBySlotDateAscSlotStartTimeAsc(start, end).stream()
+				.collect(Collectors.toMap(l -> l.getSlot().getId(), l -> l, (a, b) -> a));
+
+		// Which slot types get a column: the topics' own, plus any holding one of their lessons.
+		Set<UUID> typeIds = new HashSet<>();
+		if (allSlots) {
+			slots.stream().filter(sl -> sl.getSlotType().isPlannable()).forEach(sl -> typeIds.add(sl.getSlotType().getId()));
+		} else {
+			topics.forEach(t -> t.getSlotTypes().forEach(st -> typeIds.add(st.getId())));
+			lessonBySlot.values().stream()
+					.filter(l -> topics.contains(l.getTopic()))
+					.forEach(l -> typeIds.add(l.getSlot().getSlotType().getId()));
+		}
+
+		StringBuilder html = new StringBuilder("<p class=\"eyebrow\">Half term</p>\n\n<h1 class=\"doc-title\">")
+				.append(start.format(SHORT_DATE)).append(" – ")
+				.append((lastFriday.isBefore(end) ? lastFriday : end).format(TITLE_DATE)).append("</h1>\n\n");
+
+		if (topics.isEmpty()) {
+			html.append("<p class=\"doc-meta\">No topics planned for these weeks yet.</p>\n\n");
+		}
+		for (Topic topic : topics) {
+			String taughtIn = topic.getSlotTypes().stream().map(SlotType::getName).sorted().collect(Collectors.joining(", "));
+			html.append("<a class=\"term-band\" href=\"app:topic:").append(topic.getId()).append("\"><strong>")
+					.append(escape(topic.getTitle())).append("</strong><span>")
+					.append(topic.getStartDate().format(SHORT_DATE)).append(" – ").append(topic.getEndDate().format(SHORT_DATE))
+					.append(taughtIn.isEmpty() ? " · lessons not chosen yet" : " · " + escape(taughtIn))
+					.append("</span></a>\n");
+		}
+
+		// Columns: each recurring (weekday, start time, slot type) seen in the range.
+		record Column(DayOfWeek day, LocalTime start, SlotType type) {}
+		Map<String, Column> columns = new java.util.TreeMap<>();
+		Map<String, Slot> slotByCell = new HashMap<>();
+		for (Slot sl : slots) {
+			if (!typeIds.contains(sl.getSlotType().getId())) continue;
+			String key = sl.getDate().getDayOfWeek().getValue() + " " + sl.getStartTime() + " " + sl.getSlotType().getName();
+			columns.putIfAbsent(key, new Column(sl.getDate().getDayOfWeek(), sl.getStartTime(), sl.getSlotType()));
+			LocalDate monday = sl.getDate().with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
+			slotByCell.put(monday + " " + key, sl);
+		}
+		if (columns.isEmpty()) {
+			html.append("\n<p><em>No lesson slots to show. Tell me which timetable slots a topic is taught in,"
+					+ " for example Science and Topic.</em></p>\n");
+			return html.toString();
+		}
+
+		int written = 0, outline = 0, free = 0;
+		StringBuilder grid = new StringBuilder("<div class=\"calendar-scroll\"><table class=\"cal term\">\n<thead><tr><th class=\"cal-time\"></th>");
+		for (Column c : columns.values()) {
+			grid.append("<th><span class=\"cal-day\">").append(capitalize(c.day())).append(' ').append(c.start())
+					.append("</span><span class=\"cal-date\">").append(escape(c.type().getName())).append("</span></th>");
+		}
+		grid.append("</tr></thead>\n<tbody>\n");
+		int week = 1;
+		for (LocalDate monday = firstMonday; !monday.isAfter(lastFriday); monday = monday.plusWeeks(1), week++) {
+			grid.append("<tr><td class=\"cal-time\">Wk ").append(week).append("<span class=\"cal-end\">")
+					.append(monday.format(SHORT_DATE)).append("</span></td>");
+			for (Map.Entry<String, Column> e : columns.entrySet()) {
+				Slot sl = slotByCell.get(monday + " " + e.getKey());
+				LocalDate day = monday.plusDays(e.getValue().day().getValue() - 1);
+				if (sl == null) {
+					Holiday h = holidayOn(day, holidays);
+					if (h != null) {
+						grid.append("<td class=\"cal-holiday\">").append(escape(h.getLabel())).append("</td>");
+					} else {
+						grid.append("<td></td>");
+					}
+					continue;
+				}
+				Lesson lesson = lessonBySlot.get(sl.getId());
+				if (lesson != null) {
+					boolean hasPlan = lesson.getPlanContent() != null && !lesson.getPlanContent().isBlank();
+					if (hasPlan) written++; else outline++;
+					grid.append(hasPlan
+									? "<td class=\"cal-slot\" style=\"background:" + sl.getSlotType().getCategory().color + "\">"
+									: "<td class=\"term-outline\">")
+							.append("<a href=\"app:lesson:").append(lesson.getId()).append("\">")
+							.append(escape(lesson.getTitle())).append("</a></td>");
+				} else if (sl.getStatus() == SlotStatus.CANCELLED) {
+					grid.append("<td class=\"cal-cancelled\"><em>cancelled</em></td>");
+				} else {
+					free++;
+					grid.append("<td class=\"term-free\">Free</td>");
+				}
+			}
+			grid.append("</tr>\n");
+		}
+		grid.append("</tbody>\n</table></div>\n");
+
+		html.append("<p class=\"doc-meta\">").append(written).append(" written · ").append(outline)
+				.append(" outline only · ").append(free).append(" free</p>\n");
+		html.append(grid);
+		html.append("<p class=\"cal-legend\"><span><i style=\"background:").append(SubjectCategory.CORE.color)
+				.append("\"></i>Written</span><span><i class=\"term-outline-key\"></i>Outline only</span>")
+				.append("<span><i class=\"term-free-key\"></i>Free</span></p>\n");
+
+		for (Topic topic : topics) {
+			List<String> uncovered = topic.getObjectives().stream()
+					.filter(o -> lessonObjectiveRepository.findByTopicObjectiveId(o.getId()).isEmpty())
+					.map(TopicObjective::getObjective)
+					.map(o -> escape(o.getDescription()))
+					.toList();
+			if (!uncovered.isEmpty()) {
+				html.append("<div class=\"term-gaps\"><strong>").append(escape(topic.getTitle()))
+						.append(": no lesson yet for</strong><ul>");
+				uncovered.forEach(d -> html.append("<li>").append(d).append("</li>"));
+				html.append("</ul></div>\n");
+			}
+		}
+		return html.toString();
+	}
+
+	private static long schoolDays(LocalDate from, LocalDate to) {
+		return from.datesUntil(to.plusDays(1))
+				.filter(d -> d.getDayOfWeek() != DayOfWeek.SATURDAY && d.getDayOfWeek() != DayOfWeek.SUNDAY)
+				.count();
 	}
 
 	private String slotCell(Slot slot, Lesson lesson, int rowspan) {
