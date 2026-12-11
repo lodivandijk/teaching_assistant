@@ -19,6 +19,7 @@ entry in `decisions-log.md`; this file just holds it until then.*
 | Reporting | Named in product-spec north star | Parent/school progress reports. Next-phase direction alongside marking, not yet scoped. Expected to inherit the same anonymisation constraint. |
 | Event/trip record detail | Product-spec §8, intentionally deferred | Fuller trip planning — logistics, cost, risk assessment, parental consent — beyond today's minimal `Event` entity. Explicitly meant to wait until v1's core planning loop is proven in real use before scoping. |
 | Calendar sync (Outlook/Google) | Out of scope for v1 | Standalone in-app calendar only for v1. Revisit if the lack of sync turns out to be a real friction point. |
+| New-email alerts from Jen's school account | Lodi, 2026-12-11 | In-app alert (and optionally a phone notification) showing sender, subject and time of new mail, with a link to open Outlook. Server polls Microsoft 365 with a read-only, metadata-only mail permission; nothing is passed to Claude and no email content is stored. **Blocked on the school**: their IT must approve connecting the app to her Microsoft 365 mailbox. Reading or acting on email content is out of scope (pupil data would reach the LLM). |
 
 ## Feedback intake
 
