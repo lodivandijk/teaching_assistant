@@ -302,3 +302,11 @@ Verified against real data via the chat endpoint: topic detail renders with corr
 **Decision:** Below 700px wide, the chat fills the screen and the viewer becomes a full-screen sheet that slides up whenever the assistant shows something, with "Done" to close it and "View" in the header to reopen it. The calendar keeps a readable width and scrolls sideways rather than squeezing five days into a phone. iPad and desktop are unchanged. Same web app and PWA, no separate native app.
 
 **Rationale:** A sheet keeps the "chat plus one viewer, no navigation of its own" model from the product spec on a screen too narrow for two panes. Sideways scrolling keeps the timetable legible; a squeezed grid wraps every subject name letter by letter.
+
+---
+
+### 2026-12-11 — Assistant replies use the app's normal font
+
+**Decision:** The assistant's replies in the chat now use the same sans-serif font as the rest of the app, instead of the serif "voice" font chosen on 2026-08-09. They're still plain text with no bubble.
+
+**Rationale:** Lodi asked for it after trying the app. The serif font made replies look out of place next to everything else.

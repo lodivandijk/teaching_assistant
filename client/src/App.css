@@ -6,7 +6,6 @@
 	--bubble-bg: #f4f4f5;
 	--bubble-border: #d8d8dc;
 	--border: #ccc;
-	--serif-font: Georgia, "Times New Roman", serif;
 	--sidebar-bg: #faf7fd;
 	--sidebar-active: #ece2f8;
 }
@@ -258,7 +257,6 @@ body {
 
 .chat-assistant-text {
 	align-self: flex-start;
-	font-family: var(--serif-font);
 	line-height: 1.5;
 	max-width: 90%;
 	overflow-wrap: anywhere;
