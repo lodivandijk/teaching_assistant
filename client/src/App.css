@@ -33,6 +33,7 @@ body {
 	display: flex;
 	flex-direction: column;
 	height: 100vh;
+	height: 100dvh; /* excludes Safari's address bar on iPhone */
 }
 
 /* ---- Header ------------------------------------------------------- */
@@ -404,21 +405,6 @@ body {
 	opacity: 0.4;
 }
 
-/* Narrow screens (iPhone, iPad portrait): stack vertically instead of
-   side-by-side. This is responsive layout only, not a navigation mode to
-   switch between — the viewer has no independent navigation of its own.
-   See docs/technical-spec.md §1. */
-@media (max-width: 768px) {
-	.app-panes {
-		flex-direction: column;
-	}
-
-	.pane-chat {
-		border-right: none;
-		border-bottom: 1px solid var(--border);
-	}
-}
-
 /* Calendar grid: fit five days into the viewer pane. */
 .pane-viewer table {
 	font-size: 0.8rem;
@@ -476,4 +462,117 @@ body {
 	color: #fff;
 	text-decoration: none;
 	font-weight: 600;
+}
+
+/* Viewer sheet controls; only shown on phones (below). */
+.viewer-close,
+.viewer-button {
+	display: none;
+}
+
+/* ---- Phone layout ---------------------------------------------------
+   The chat fills the screen. The viewer is a full-screen sheet that
+   slides up when the assistant shows something, closed with "Done" and
+   reopened from the header. Still one viewer, no navigation of its own
+   (docs/technical-spec.md §1). */
+@media (max-width: 700px) {
+	.app-header {
+		padding-top: max(0.6rem, env(safe-area-inset-top));
+	}
+
+	.pane {
+		padding: 0.75rem;
+	}
+
+	.pane-chat {
+		border-right: none;
+		padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+	}
+
+	.chat-assistant-text,
+	.chat-bubble-user {
+		max-width: 100%;
+	}
+
+	/* 16px stops iOS zooming in when the input is focused. */
+	.chat-input input {
+		font-size: 16px;
+	}
+
+	.send-button {
+		width: 2.6rem;
+		height: 2.6rem;
+	}
+
+	.sidebar {
+		width: min(85vw, 320px);
+	}
+
+	.pane-viewer {
+		position: fixed;
+		inset: 0;
+		z-index: 30;
+		background: canvas;
+		padding: max(0.75rem, env(safe-area-inset-top)) 0.75rem max(1rem, env(safe-area-inset-bottom));
+		transform: translateY(100%);
+		transition: transform 0.25s ease;
+		visibility: hidden;
+	}
+
+	.pane-viewer.viewer-open {
+		transform: none;
+		visibility: visible;
+	}
+
+	.viewer-close {
+		display: block;
+		position: sticky;
+		top: 0;
+		margin-left: auto;
+		z-index: 1;
+		padding: 0.4rem 1rem;
+		border-radius: 999px;
+		border: none;
+		background: var(--accent);
+		color: #fff;
+		font-weight: 600;
+		font-size: 0.95rem;
+	}
+
+	.viewer-button {
+		display: inline-block;
+		font-size: 0.85rem;
+		padding: 0.25rem 0.7rem;
+		border-radius: 999px;
+		border: 1px solid currentColor;
+		background: none;
+		color: inherit;
+	}
+
+	.connection-status-connected .connection-label {
+		display: none; /* the dot is enough on a phone */
+	}
+
+	/* Calendar: keep the grid readable and scroll it sideways. */
+	.calendar-scroll {
+		overflow-x: auto;
+		-webkit-overflow-scrolling: touch;
+	}
+
+	.pane-viewer table {
+		table-layout: auto;
+		min-width: 620px;
+		font-size: 0.75rem;
+	}
+
+	.doc-title {
+		font-size: 1.4rem;
+	}
+}
+
+/* Calendar legend chips never split across lines. */
+.pane-viewer p > span[style] {
+	display: inline-block;
+	white-space: nowrap;
+	margin-bottom: 4px;
 }

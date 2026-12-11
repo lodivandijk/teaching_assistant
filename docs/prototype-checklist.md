@@ -182,9 +182,13 @@ migrations, not `ddl-auto` changes.*
 
 ### Phase E — Phone layout
 
-- [ ] A layout for iPhone: chat full screen, the viewer opening as a
+- [x] A layout for iPhone: chat full screen, the viewer opening as a
       sheet when there's something to show, the calendar readable at
       phone width. Done last, once Phase D's deck screen exists.
+      Below 700px wide: viewer slides up when the assistant shows
+      something, "Done" closes it, "View" in the header reopens it; the
+      calendar scrolls sideways; 16px input (no iOS zoom), safe-area
+      padding, `100dvh`. Checked at 390×844 and unchanged at desktop.
 
 
 - [x] Master upload, download and reset from a "Slide template" section
@@ -197,9 +201,13 @@ migrations, not `ddl-auto` changes.*
 
 ### Phase E — Phone layout
 
-- [ ] A layout for iPhone: chat full screen, the viewer opening as a
+- [x] A layout for iPhone: chat full screen, the viewer opening as a
       sheet when there's something to show, the calendar readable at
       phone width. Done last, once Phase D's deck screen exists.
+      Below 700px wide: viewer slides up when the assistant shows
+      something, "Done" closes it, "View" in the header reopens it; the
+      calendar scrolls sideways; 16px input (no iOS zoom), safe-area
+      padding, `100dvh`. Checked at 390×844 and unchanged at desktop.
 
 ### Phase D — Lesson decks
 

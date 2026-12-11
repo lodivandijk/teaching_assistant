@@ -65,6 +65,8 @@ function App() {
 	const [connectionStatus, setConnectionStatus] = useState<ConnectionStatus>("connected");
 	const [chats, setChats] = useState<ConversationSummary[]>([]);
 	const [sidebarOpen, setSidebarOpen] = useState(false);
+	// Phones only: whether the viewer sheet is showing (wider screens always show the pane).
+	const [viewerOpen, setViewerOpen] = useState(false);
 	const chatLogRef = useRef<HTMLDivElement>(null);
 	const [deckTemplate, setDeckTemplate] = useState<DeckTemplateInfo | null>(null);
 	const [templateMessage, setTemplateMessage] = useState<string | null>(null);
@@ -116,6 +118,7 @@ function App() {
 		setConversationId(null);
 		setMessages([]);
 		setViewerHtml(EMPTY_VIEWER);
+		setViewerOpen(false);
 		localStorage.removeItem(CURRENT_CHAT_KEY);
 	}
 
@@ -155,7 +158,10 @@ function App() {
 				setStatus(null);
 				appendToReply(text);
 			},
-			onViewer: (markdown) => setViewerHtml(renderMarkdown(markdown)),
+			onViewer: (markdown) => {
+				setViewerHtml(renderMarkdown(markdown));
+				setViewerOpen(true);
+			},
 			onTitle: () => void refreshChats(),
 			onError: (text) => {
 				setConnectionStatus("offline");
@@ -182,6 +188,7 @@ function App() {
 		const match = (link.getAttribute("href") ?? "").match(/^app:(topic|lesson):(.+)$/);
 		if (!match) return;
 		event.preventDefault();
+		setViewerOpen(false);
 		const [, kind, id] = match;
 		void sendMessage(`Show me the ${kind} with id ${id}.`);
 	}
@@ -216,10 +223,19 @@ function App() {
 					</button>
 					<span className="app-title">Teaching assistant</span>
 				</div>
-				<span className={`connection-status connection-status-${connectionStatus}`}>
-					<span className="connection-dot" />
-					{connectionStatus === "connected" ? "Connected" : "Offline"}
-				</span>
+				<div className="header-left">
+					{viewerHtml !== EMPTY_VIEWER && (
+						<button type="button" className="viewer-button" onClick={() => setViewerOpen(true)}>
+							View
+						</button>
+					)}
+					<span className={`connection-status connection-status-${connectionStatus}`}>
+						<span className="connection-dot" />
+						<span className="connection-label">
+							{connectionStatus === "connected" ? "Connected" : "Offline"}
+						</span>
+					</span>
+				</div>
 			</header>
 
 			<div className="app-body">
@@ -340,8 +356,15 @@ function App() {
 						</form>
 					</section>
 
-					<section className="pane pane-viewer" aria-label="Viewer" onClick={handleViewerClick}>
-						<div dangerouslySetInnerHTML={{ __html: viewerHtml }} />
+					<section
+						className={`pane pane-viewer ${viewerOpen ? "viewer-open" : ""}`}
+						aria-label="Viewer"
+						onClick={handleViewerClick}
+					>
+						<button type="button" className="viewer-close" onClick={() => setViewerOpen(false)}>
+							Done
+						</button>
+						<div className="calendar-scroll" dangerouslySetInnerHTML={{ __html: viewerHtml }} />
 					</section>
 				</div>
 			</div>
