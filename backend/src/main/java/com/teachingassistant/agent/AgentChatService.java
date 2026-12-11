@@ -17,6 +17,7 @@ import com.anthropic.models.messages.ToolResultBlockParam;
 import com.anthropic.models.messages.ToolUnion;
 import com.anthropic.models.messages.ToolUseBlock;
 import com.anthropic.models.messages.ToolUseBlockParam;
+import com.anthropic.models.messages.WebFetchTool20250910;
 import com.anthropic.models.messages.WebSearchTool20250305;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -48,6 +49,9 @@ public class AgentChatService {
 	private static final int MAX_TOOL_ROUNDS = 15;
 	private static final long MAX_TOKENS = 32_000L;
 	private static final long MAX_WEB_SEARCHES_PER_TURN = 5L;
+	private static final long MAX_WEB_FETCHES_PER_TURN = 5L;
+	/** Caps how much of one page goes into the conversation (cost and context). */
+	private static final long MAX_FETCHED_PAGE_TOKENS = 20_000L;
 
 	private final AnthropicClient client;
 	private final ToolDispatcher toolDispatcher;
@@ -101,6 +105,10 @@ public class AgentChatService {
 				AgentToolSchemas.all().stream().map(ToolUnion::ofTool).toList());
 		tools.add(ToolUnion.ofWebSearchTool20250305(WebSearchTool20250305.builder()
 				.maxUses(MAX_WEB_SEARCHES_PER_TURN)
+				.build()));
+		tools.add(ToolUnion.ofWebFetchTool20250910(WebFetchTool20250910.builder()
+				.maxUses(MAX_WEB_FETCHES_PER_TURN)
+				.maxContentTokens(MAX_FETCHED_PAGE_TOKENS)
 				.build()));
 
 		for (int round = 0; round < MAX_TOOL_ROUNDS; round++) {
@@ -205,9 +213,8 @@ public class AgentChatService {
 					if (start.contentBlock().thinking().isPresent()) {
 						listener.onStatus("Thinking it through…");
 					}
-					if (start.contentBlock().serverToolUse().isPresent()) {
-						listener.onStatus("Searching the web…");
-					}
+					start.contentBlock().serverToolUse().ifPresent(use -> listener.onStatus(
+							use._name().toString().contains("fetch") ? "Reading that page…" : "Searching the web…"));
 				});
 				event.contentBlockDelta().flatMap(delta -> delta.delta().text()).ifPresent(delta -> {
 					sentText[0] = true;

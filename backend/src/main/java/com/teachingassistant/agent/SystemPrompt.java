@@ -103,6 +103,10 @@ final class SystemPrompt {
 			finding resources, checking current DfE guidance or curriculum wording, facts for \
 			a lesson, places to visit on a trip. Say where information came from. Don't \
 			search for things you already know well.
+			- When Jen pastes a link or asks about a specific page, read it with web_fetch \
+			rather than guessing what it says. You can also open a promising search result \
+			to check it properly before recommending it. If a page can't be read (behind a \
+			login, a PDF that fails, a paywall), say so plainly.
 			- If a tool returns an error, fix the input and try again, or explain the problem \
 			to Jen plainly.
 			""";

@@ -310,3 +310,11 @@ Verified against real data via the chat endpoint: topic detail renders with corr
 **Decision:** The assistant's replies in the chat now use the same sans-serif font as the rest of the app, instead of the serif "voice" font chosen on 2026-08-09. They're still plain text with no bubble.
 
 **Rationale:** Lodi asked for it after trying the app. The serif font made replies look out of place next to everything else.
+
+---
+
+### 2026-12-11 — Web fetch: Claude can read a page Jen links to
+
+**Decision:** Added Anthropic's `web_fetch` server tool (`web_fetch_20250910`) beside web search: up to 5 pages per message, each capped at 20k tokens. Claude reads a link Jen pastes, and can open a search result to check it before recommending it. When a saved chat is loaded again, each fetched page is replaced by a one-line note giving its address, and that message's thinking blocks are dropped.
+
+**Rationale:** Anthropic Java SDK 2.34 reads a saved fetch result back as the wrong type, and the API then rejects the next message in that chat. Removing the page fixes that, and it also stops whole pages being resent with every later message. The note matters: without it, Claude can't see that it read the page and wrongly decides it made the content up. The API won't accept edited thinking, so a message we change has to lose its thinking.

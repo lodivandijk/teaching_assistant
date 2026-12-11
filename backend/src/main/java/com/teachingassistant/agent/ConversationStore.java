@@ -103,9 +103,48 @@ class ConversationStore {
 		}
 	}
 
+	/**
+	 * Fetched web pages (web_fetch) are dropped when a chat is read back: SDK
+	 * 2.34 deserialises a saved web_fetch_tool_result into the wrong variant and
+	 * the API rejects it on the next turn. Claude's answer from that turn stays,
+	 * the URL is in Jen's message, and Claude can fetch the page again. It also
+	 * keeps whole pages out of every later request.
+	 */
+	private static boolean isFetch(com.fasterxml.jackson.databind.JsonNode block) {
+		String type = block.path("type").asText();
+		return type.equals("web_fetch_tool_result")
+				|| (type.equals("server_tool_use") && block.path("name").asText().equals("web_fetch"));
+	}
+
 	private static MessageParam fromJson(String json) {
 		try {
-			return ObjectMappers.jsonMapper().readValue(json, MessageParam.class);
+			var tree = ObjectMappers.jsonMapper().readTree(json);
+			var content = tree.get("content");
+			if (content != null && content.isArray()) {
+				boolean hasFetch = false;
+				for (var block : content) {
+					hasFetch |= isFetch(block);
+				}
+				var kept = ObjectMappers.jsonMapper().createArrayNode();
+				for (var block : content) {
+					String type = block.path("type").asText();
+					// The API won't accept edited thinking, so a message we edit loses its thinking too.
+					boolean thinking = type.equals("thinking") || type.equals("redacted_thinking");
+					if (type.equals("server_tool_use") && isFetch(block)) {
+						// Leave a note so Claude knows it really did read the page.
+						kept.addObject().put("type", "text").put("text", "[I read the web page "
+								+ block.path("input").path("url").asText("(unknown address)")
+								+ " here. Its content isn't kept in later messages; fetch it again if the details are needed.]");
+					} else if (!isFetch(block) && !(hasFetch && thinking)) {
+						kept.add(block);
+					}
+				}
+				if (kept.isEmpty()) {
+					kept.addObject().put("type", "text").put("text", "(read a web page)");
+				}
+				((com.fasterxml.jackson.databind.node.ObjectNode) tree).set("content", kept);
+			}
+			return ObjectMappers.jsonMapper().treeToValue(tree, MessageParam.class);
 		} catch (JsonProcessingException e) {
 			throw new IllegalStateException("Could not read stored message", e);
 		}
