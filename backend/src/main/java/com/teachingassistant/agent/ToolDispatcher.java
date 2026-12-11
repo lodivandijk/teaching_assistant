@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.teachingassistant.core.AcademicYear;
 import com.teachingassistant.core.LearningObjective;
 import com.teachingassistant.core.Lesson;
+import com.teachingassistant.core.LessonDeck;
 import com.teachingassistant.core.LessonObjective;
 import com.teachingassistant.core.ObjectiveStatus;
 import com.teachingassistant.core.Holiday;
@@ -17,6 +18,7 @@ import com.teachingassistant.core.TimetableTemplate;
 import com.teachingassistant.core.Topic;
 import com.teachingassistant.core.TopicObjective;
 import com.teachingassistant.curriculum.CurriculumService;
+import com.teachingassistant.delivery.DeckService;
 import com.teachingassistant.timetable.TimetableService;
 import java.time.DayOfWeek;
 import java.time.LocalTime;
@@ -44,6 +46,7 @@ class ToolDispatcher {
 
 	private final CurriculumService curriculumService;
 	private final TimetableService timetableService;
+	private final DeckService deckService;
 	private final ObjectMapper objectMapper;
 
 	/**
@@ -146,6 +149,15 @@ class ToolDispatcher {
 					.toList());
 			case "get_remaining_capacity" -> json(timetableService.getRemainingCapacity(
 					in.optString("slotType"), in.requireDate("from"), in.requireDate("to")));
+			case "create_lesson_deck" -> {
+				LessonDeck deck = deckService.buildDeck(in.requireUuid("lessonId"), parseSlides(in.rawField("slides")));
+				yield json(Map.of(
+						"slides", String.valueOf(deck.getSlideCount()),
+						"builtFrom", deck.getTemplateFilename().equals(DeckService.BUILT_IN_NAME)
+								? "the built-in plain template (no school master has been uploaded; Jen can upload one from the app's menu)"
+								: "Jen's uploaded master " + deck.getTemplateFilename(),
+						"next", "Call render_lesson_detail so Jen sees the outline and the download link."));
+			}
 			case "get_topic_objectives" -> {
 				Topic topic = curriculumService.getTopic(in.requireUuid("topicId"));
 				yield json(Map.of(
@@ -296,6 +308,27 @@ class ToolDispatcher {
 					LocalTime.parse(obj.get("startTime").asStringOrThrow()),
 					LocalTime.parse(obj.get("endTime").asStringOrThrow()),
 					obj.get("slotType").asStringOrThrow()));
+		}
+		return result;
+	}
+
+	@SuppressWarnings("unchecked")
+	private List<DeckService.SlideInput> parseSlides(JsonValue slidesValue) {
+		if (slidesValue == null) {
+			throw new IllegalArgumentException("Missing required field: slides");
+		}
+		List<DeckService.SlideInput> result = new ArrayList<>();
+		for (JsonValue item : (List<JsonValue>) slidesValue.asArray().orElseThrow()) {
+			Map<String, JsonValue> obj = (Map<String, JsonValue>) item.asObject().orElseThrow();
+			List<String> bullets = obj.get("bullets") == null
+					? List.of()
+					: ((List<JsonValue>) obj.get("bullets").asArray().orElseThrow()).stream()
+							.map(JsonValue::asStringOrThrow)
+							.toList();
+			result.add(new DeckService.SlideInput(
+					obj.get("title").asStringOrThrow(),
+					bullets,
+					obj.get("notes") == null ? null : obj.get("notes").asStringOrThrow()));
 		}
 		return result;
 	}

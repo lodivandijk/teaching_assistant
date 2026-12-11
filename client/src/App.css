@@ -429,3 +429,51 @@ body {
 .pane-viewer th {
 	overflow-wrap: anywhere;
 }
+
+/* Slide template (deck master) at the foot of the sidebar. */
+.template-panel {
+	margin-top: auto;
+	padding-top: 0.75rem;
+	border-top: 1px solid var(--border);
+}
+
+.template-name {
+	font-size: 0.85rem;
+	margin: 0 0.4rem 0.4rem;
+	overflow-wrap: anywhere;
+}
+
+.template-actions {
+	display: flex;
+	gap: 0.75rem;
+	margin: 0 0.4rem;
+	font-size: 0.85rem;
+}
+
+.template-actions a,
+.template-actions button {
+	background: none;
+	border: none;
+	padding: 0;
+	color: var(--accent);
+	cursor: pointer;
+	font: inherit;
+	text-decoration: none;
+}
+
+.template-message {
+	font-size: 0.8rem;
+	opacity: 0.7;
+	margin: 0.4rem 0.4rem 0;
+}
+
+/* Deck download link on a lesson page. */
+.download-link {
+	display: inline-block;
+	padding: 0.45rem 0.9rem;
+	border-radius: 999px;
+	background: var(--accent);
+	color: #fff;
+	text-decoration: none;
+	font-weight: 600;
+}

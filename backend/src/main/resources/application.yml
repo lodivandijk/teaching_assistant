@@ -14,6 +14,12 @@ spring:
       ddl-auto: validate
     open-in-view: false
 
+  servlet:
+    multipart:
+      # Deck master templates (.pptx) with school logos and images.
+      max-file-size: 50MB
+      max-request-size: 50MB
+
   flyway:
     # A database created earlier by ddl-auto has the V1 tables but no Flyway
     # history: mark it as V1 instead of failing, then apply V2 onwards.

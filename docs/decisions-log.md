@@ -286,3 +286,11 @@ Verified against real data via the chat endpoint: topic detail renders with corr
 **Decision:** The `SlotType` enum is now a `slot_type` table (V3 migration converts existing data), with tools to list, add, rename and recategorise types; each type's category sets its calendar and chip colour. Lessons go on the calendar with `schedule_lesson` and show as "Subject: title". The week grid uses every start and end time as row boundaries, so a long period spans rows, and holidays show by name. Slot generation is safe to repeat and takes a `fromDate` for mid-year timetable changes; adding a holiday removes its slots and unschedules their lessons. `cancel_slot`, `reschedule_lesson`, `unschedule_lesson`, `query_available_slots`, `get_remaining_capacity` and `unlink_lesson_objective` are built. Each tool call runs in one transaction.
 
 **Rationale:** Routine slots (category ROUTINE) can't hold lessons, which keeps the old "no planning for Break" rule now that types are data. Cancelling or removing a slot unschedules its lesson instead of deleting it, so Jen can replan its objectives. A phone layout was added as Phase E, done after decks so it covers every screen.
+
+---
+
+### 2026-12-11 — Phase D: lesson decks from a replaceable master
+
+**Decision:** Claude writes slide content (titles, short on-slide lines, speaker notes) through a `create_lesson_deck` tool; the server builds the `.pptx` with Apache POI from the current master, filling its "Title" and "Title and Content" layouts, and stores it per lesson (`lesson_deck`, V4 migration). The master lives in the database (`deck_template`, newest wins) and Jen replaces it from the sidebar; with none uploaded, a plain built-in 16:9 master is used. A Markdown outline of the slides is kept in `Lesson.deckContent` and shown under the plan with a download button. Existing decks aren't rebuilt automatically when the master changes; Claude rebuilds on request.
+
+**Rationale:** Filling the master's own layouts means fonts, colours, backgrounds and logos come from the school's file with no styling code here. Storing masters and decks in Postgres keeps them in the nightly backup. Not rebuilding automatically avoids silently changing slides Jen may already have edited and downloaded.

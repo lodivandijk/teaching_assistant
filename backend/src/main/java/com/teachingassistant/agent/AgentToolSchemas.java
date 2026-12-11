@@ -85,6 +85,24 @@ final class AgentToolSchemas {
 								"to", dateProp("Last date.")),
 						List.of("from", "to")),
 				tool(
+						"create_lesson_deck",
+						"Build (or rebuild) a saved lesson's teaching deck as a PowerPoint file from Jen's"
+								+ " current master template. A title slide is added automatically from the"
+								+ " lesson; give the content slides here.",
+						props(
+								"lessonId", uuidProp("The lesson."),
+								"slides", arrayOfObjects(
+										"Content slides in order.",
+										Map.of(
+												"title", stringProp("Slide title, short."),
+												"bullets", Map.of(
+														"type", "array",
+														"items", Map.of("type", "string"),
+														"description", "On-slide lines the children read: few and short."),
+												"notes", stringProp("Speaker notes for Jen: what to say or do.")),
+										List.of("title"))),
+						List.of("lessonId", "slides")),
+				tool(
 						"get_topic_objectives",
 						"A topic's objectives (with topicObjectiveId, status and the lessons covering each)"
 								+ " and its lessons (with lessonId and when scheduled). Use it to get the ids"

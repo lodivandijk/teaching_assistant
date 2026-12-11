@@ -186,6 +186,21 @@ migrations, not `ddl-auto` changes.*
       sheet when there's something to show, the calendar readable at
       phone width. Done last, once Phase D's deck screen exists.
 
+
+- [x] Master upload, download and reset from a "Slide template" section
+      in the sidebar (any .pptx with a slide master; non-PowerPoint files
+      are refused with a plain message). Built-in default is a plain 16:9
+      master. Verified: Claude built an 11-slide deck with speaker notes
+      through the chat, rendered on the built-in master and on an
+      uploaded one (its background carried through), downloadable from
+      the lesson page.
+
+### Phase E — Phone layout
+
+- [ ] A layout for iPhone: chat full screen, the viewer opening as a
+      sheet when there's something to show, the calendar readable at
+      phone width. Done last, once Phase D's deck screen exists.
+
 ### Phase D — Lesson decks
 
 - [ ] A master deck template (`.pptx`) stored by the app, which Jen can

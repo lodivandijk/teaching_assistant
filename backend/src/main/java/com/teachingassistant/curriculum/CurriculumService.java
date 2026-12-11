@@ -5,6 +5,8 @@ import com.teachingassistant.core.AcademicYearRepository;
 import com.teachingassistant.core.LearningObjective;
 import com.teachingassistant.core.LearningObjectiveRepository;
 import com.teachingassistant.core.Lesson;
+import com.teachingassistant.core.LessonDeck;
+import com.teachingassistant.core.LessonDeckRepository;
 import com.teachingassistant.core.LessonObjective;
 import com.teachingassistant.core.LessonObjectiveRepository;
 import com.teachingassistant.core.LessonRepository;
@@ -50,6 +52,7 @@ public class CurriculumService {
 	private final LessonRepository lessonRepository;
 	private final LessonObjectiveRepository lessonObjectiveRepository;
 	private final SlotTypeRepository slotTypeRepository;
+	private final LessonDeckRepository lessonDeckRepository;
 
 	// ---- Academic year & subject -------------------------------------
 
@@ -340,8 +343,19 @@ public class CurriculumService {
 						: lesson.getPlanContent())
 				.append("\n\n");
 
-		if (lesson.getDeckContent() != null && !lesson.getDeckContent().isBlank()) {
-			html.append("## Deck\n\n").append(lesson.getDeckContent()).append("\n");
+		LessonDeck deck = lessonDeckRepository.findById(lesson.getId()).orElse(null);
+		if (deck != null || (lesson.getDeckContent() != null && !lesson.getDeckContent().isBlank())) {
+			html.append("## Deck\n\n");
+			if (deck != null) {
+				html.append("<p><a class=\"download-link\" download href=\"/api/lessons/")
+						.append(lesson.getId()).append("/deck.pptx?name=")
+						.append(java.net.URLEncoder.encode(lesson.getTitle(), java.nio.charset.StandardCharsets.UTF_8))
+						.append("\">Download slides (PowerPoint, ").append(deck.getSlideCount())
+						.append(" slides)</a></p>\n\n");
+			}
+			if (lesson.getDeckContent() != null) {
+				html.append(lesson.getDeckContent()).append("\n");
+			}
 		}
 
 		return html.toString();

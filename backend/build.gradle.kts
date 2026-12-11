@@ -29,6 +29,9 @@ dependencies {
 	// Direct Anthropic Java SDK — not Spring AI. See docs/technical-spec.md §4.
 	implementation("com.anthropic:anthropic-java:2.34.0")
 
+	// Builds lesson decks (.pptx) from the master template. See delivery.DeckService.
+	implementation("org.apache.poi:poi-ooxml:5.4.1")
+
 	compileOnly("org.projectlombok:lombok")
 	annotationProcessor("org.projectlombok:lombok")
 

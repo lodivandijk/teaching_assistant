@@ -2,7 +2,11 @@ import { useEffect, useRef, useState } from "react";
 import { marked } from "marked";
 import {
 	type ConversationSummary,
+	type DeckTemplateInfo,
 	deleteConversation,
+	getDeckTemplate,
+	resetDeckTemplate,
+	uploadDeckTemplate,
 	listConversations,
 	openConversation,
 	renameConversation,
@@ -62,6 +66,28 @@ function App() {
 	const [chats, setChats] = useState<ConversationSummary[]>([]);
 	const [sidebarOpen, setSidebarOpen] = useState(false);
 	const chatLogRef = useRef<HTMLDivElement>(null);
+	const [deckTemplate, setDeckTemplate] = useState<DeckTemplateInfo | null>(null);
+	const [templateMessage, setTemplateMessage] = useState<string | null>(null);
+	const templateInputRef = useRef<HTMLInputElement>(null);
+
+	async function handleTemplateFile(event: React.ChangeEvent<HTMLInputElement>) {
+		const file = event.target.files?.[0];
+		event.target.value = "";
+		if (!file) return;
+		setTemplateMessage("Uploading…");
+		try {
+			setDeckTemplate(await uploadDeckTemplate(file));
+			setTemplateMessage("New decks will use this template.");
+		} catch (err) {
+			setTemplateMessage((err as Error).message);
+		}
+	}
+
+	async function handleTemplateReset() {
+		if (!window.confirm("Go back to the plain built-in template for new decks?")) return;
+		setDeckTemplate(await resetDeckTemplate());
+		setTemplateMessage(null);
+	}
 
 	async function refreshChats() {
 		try {
@@ -95,6 +121,7 @@ function App() {
 
 	useEffect(() => {
 		void refreshChats();
+		getDeckTemplate().then(setDeckTemplate, () => undefined);
 		const saved = localStorage.getItem(CURRENT_CHAT_KEY);
 		if (saved) void loadChat(saved);
 	}, []);
@@ -249,6 +276,31 @@ function App() {
 						})}
 						{chats.length === 0 && <li className="chat-group">No past chats yet</li>}
 					</ul>
+					<section className="template-panel" aria-label="Slide template">
+						<div className="chat-group">Slide template</div>
+						<div className="template-name">{deckTemplate?.filename ?? "…"}</div>
+						<div className="template-actions">
+							<a href="/api/deck-template/file" download>
+								Download
+							</a>
+							<button type="button" onClick={() => templateInputRef.current?.click()}>
+								Replace…
+							</button>
+							{deckTemplate && !deckTemplate.builtIn && (
+								<button type="button" onClick={() => void handleTemplateReset()}>
+									Use plain
+								</button>
+							)}
+						</div>
+						{templateMessage && <div className="template-message">{templateMessage}</div>}
+						<input
+							ref={templateInputRef}
+							type="file"
+							accept=".pptx,application/vnd.openxmlformats-officedocument.presentationml.presentation"
+							hidden
+							onChange={(event) => void handleTemplateFile(event)}
+						/>
+					</section>
 				</nav>
 
 				<div className="app-panes">

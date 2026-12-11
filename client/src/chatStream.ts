@@ -134,3 +134,30 @@ function dispatchEvent(rawEvent: string, handlers: ChatStreamHandlers): boolean 
 	}
 	return false;
 }
+
+export interface DeckTemplateInfo {
+	filename: string;
+	uploadedAt: string | null;
+	builtIn: boolean;
+}
+
+export async function getDeckTemplate(): Promise<DeckTemplateInfo> {
+	const response = await fetch("/api/deck-template");
+	if (!response.ok) throw new Error(`Request failed (${response.status}).`);
+	return response.json();
+}
+
+/** @returns the new template info, or throws with the server's plain-English reason. */
+export async function uploadDeckTemplate(file: File): Promise<DeckTemplateInfo> {
+	const body = new FormData();
+	body.append("file", file);
+	const response = await fetch("/api/deck-template", { method: "POST", body });
+	const data = await response.json().catch(() => ({}));
+	if (!response.ok) throw new Error(data.error ?? `Upload failed (${response.status}).`);
+	return data;
+}
+
+export async function resetDeckTemplate(): Promise<DeckTemplateInfo> {
+	const response = await fetch("/api/deck-template", { method: "DELETE" });
+	return response.json();
+}
