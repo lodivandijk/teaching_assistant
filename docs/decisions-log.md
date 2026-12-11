@@ -355,3 +355,11 @@ Verified against real data via the chat endpoint: topic detail renders with corr
 **Decision:** On iPad and desktop, Jen can drag the bar between the chat and the viewer to give either side more room, from 25% to 75% of the width. Each device remembers its own setting, double-clicking the bar puts it back in the middle, and the arrow keys move it too. When the viewer is narrow, the calendar scrolls sideways instead of squeezing. Phones keep the full-screen viewer sheet and have no bar.
 
 **Rationale:** Lodi asked for it. Planning a lesson needs a wide chat, and checking the week needs a wide calendar. The 25% and 75% limits stop either side from disappearing.
+
+---
+
+### 2026-12-11 — Softer, more modern lesson page
+
+**Decision:** The lesson page starts with the title and small chips for the subject, when the lesson is scheduled, and its topic (tap to open). Each numbered section of the plan sits in its own rounded card with the number in a purple badge, and key vocabulary shows as word chips. The slides get their own card with the download button and the slide outline. Claude still writes the plan as plain Markdown in the same eight-part structure; the server wraps each "## n. Heading" section in a card when it draws the page.
+
+**Rationale:** Lodi asked for the lesson plan to look softer and more modern, to match the calendar. Doing it when the page is drawn means every saved plan gets the new look, and Claude's instructions don't change.

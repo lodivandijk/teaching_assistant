@@ -318,47 +318,95 @@ public class CurriculumService {
 	public String renderLessonDetailMarkdown(UUID lessonId) {
 		Lesson lesson = getLesson(lessonId);
 
-		StringBuilder html = new StringBuilder("<p class=\"eyebrow\">Lesson · ")
-				.append(lesson.getSubject())
-				.append("</p>\n\n");
-		html.append("<h1 class=\"doc-title\">").append(lesson.getTitle()).append("</h1>\n\n");
-		html.append("<p class=\"doc-meta\">part of topic <a href=\"app:topic:")
-				.append(lesson.getTopic().getId())
-				.append("\">")
-				.append(lesson.getTopic().getTitle())
-				.append("</a></p>\n\n");
-		html.append("<p class=\"doc-meta\">")
+		StringBuilder html = new StringBuilder("<div class=\"lesson-doc\">\n\n<header class=\"lesson-head\">\n");
+		html.append("<p class=\"eyebrow\">Lesson</p>\n");
+		html.append("<h1 class=\"doc-title\">").append(lesson.getTitle()).append("</h1>\n");
+		html.append("<div class=\"lesson-meta\">").append(subjectChipHtml(lesson.getSubject()));
+		html.append("<span class=\"meta-chip\">")
 				.append(lesson.getSlot() == null
 						? "Not scheduled yet"
-						: "Scheduled " + lesson.getSlot().getDate().format(java.time.format.DateTimeFormatter.ofPattern("EEEE d MMMM"))
+						: lesson.getSlot().getDate().format(java.time.format.DateTimeFormatter.ofPattern("EEE d MMM"))
 								+ ", " + lesson.getSlot().getStartTime() + "–" + lesson.getSlot().getEndTime())
-				.append("</p>\n\n");
+				.append("</span>");
+		html.append("<a class=\"meta-chip meta-link\" href=\"app:topic:").append(lesson.getTopic().getId())
+				.append("\">").append(lesson.getTopic().getTitle()).append(" ›</a></div>\n");
 		if (lesson.getDescription() != null && !lesson.getDescription().isBlank()) {
-			html.append("<p class=\"doc-summary\">").append(lesson.getDescription()).append("</p>\n\n");
+			html.append("<p class=\"doc-summary\">").append(lesson.getDescription()).append("</p>\n");
 		}
+		html.append("</header>\n\n");
 
-		html.append("## Plan\n\n");
-		html.append(lesson.getPlanContent() == null || lesson.getPlanContent().isBlank()
-						? "*No plan written yet.*"
-						: lesson.getPlanContent())
-				.append("\n\n");
+		if (lesson.getPlanContent() == null || lesson.getPlanContent().isBlank()) {
+			html.append("<p class=\"plan-empty\"><em>No plan written yet.</em></p>\n\n");
+		} else {
+			html.append(planCardsMarkdown(lesson.getPlanContent()));
+		}
 
 		LessonDeck deck = lessonDeckRepository.findById(lesson.getId()).orElse(null);
 		if (deck != null || (lesson.getDeckContent() != null && !lesson.getDeckContent().isBlank())) {
-			html.append("## Deck\n\n");
+			html.append("<section class=\"plan-card deck-card\">\n<h3 class=\"plan-heading\">Slides</h3>\n");
 			if (deck != null) {
 				html.append("<p><a class=\"download-link\" download href=\"/api/lessons/")
 						.append(lesson.getId()).append("/deck.pptx?name=")
 						.append(java.net.URLEncoder.encode(lesson.getTitle(), java.nio.charset.StandardCharsets.UTF_8))
-						.append("\">Download slides (PowerPoint, ").append(deck.getSlideCount())
-						.append(" slides)</a></p>\n\n");
+						.append("\">Download PowerPoint · ").append(deck.getSlideCount())
+						.append(" slides</a></p>\n");
 			}
 			if (lesson.getDeckContent() != null) {
-				html.append(lesson.getDeckContent()).append("\n");
+				html.append("\n").append(lesson.getDeckContent()).append("\n\n");
 			}
+			html.append("</section>\n\n");
 		}
+		html.append("</div>\n");
 
 		return html.toString();
+	}
+
+	private static final java.util.regex.Pattern PLAN_SECTION =
+			java.util.regex.Pattern.compile("^##(?!#)\\s+(?:(\\d+)[.)]\\s*)?(.+)$");
+
+	/**
+	 * The plan's Markdown with each "## n. Heading" section in its own card,
+	 * the number as a badge. A plain comma-separated "Key vocabulary" line
+	 * becomes word chips. Blank lines around the HTML let the Markdown
+	 * inside each card still render (CommonMark HTML blocks end at a blank
+	 * line). Text before the first heading stays outside any card.
+	 */
+	static String planCardsMarkdown(String plan) {
+		StringBuilder out = new StringBuilder();
+		boolean inCard = false;
+		boolean vocabulary = false;
+		for (String line : plan.strip().split("\\R", -1)) {
+			java.util.regex.Matcher heading = PLAN_SECTION.matcher(line.strip());
+			if (heading.matches()) {
+				if (inCard) {
+					out.append("\n</section>\n\n");
+				}
+				String title = heading.group(2).replace("**", "").strip();
+				vocabulary = title.toLowerCase().contains("vocabulary");
+				out.append("<section class=\"plan-card\">\n<h3 class=\"plan-heading\">");
+				if (heading.group(1) != null) {
+					out.append("<span class=\"plan-num\">").append(heading.group(1)).append("</span>");
+				}
+				out.append(title).append("</h3>\n\n");
+				inCard = true;
+				continue;
+			}
+			if (vocabulary && line.contains(",") && !line.strip().startsWith("-") && !line.contains("**")) {
+				out.append("<p class=\"vocab\">");
+				for (String word : line.split(",")) {
+					if (!word.isBlank()) {
+						out.append("<span>").append(word.strip()).append("</span>");
+					}
+				}
+				out.append("</p>\n");
+				continue;
+			}
+			out.append(line).append('\n');
+		}
+		if (inCard) {
+			out.append("\n</section>\n\n");
+		}
+		return out.toString();
 	}
 
 	private String subjectChipHtml(String subjectName) {

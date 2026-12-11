@@ -495,6 +495,126 @@ body {
 	opacity: 0.4;
 }
 
+/* ---- Lesson page (CurriculumService.renderLessonDetailMarkdown) ------
+   A header with chips, then each section of the plan as a soft card. */
+.lesson-doc {
+	max-width: 46rem;
+	line-height: 1.55;
+}
+
+.lesson-head {
+	margin-bottom: 1rem;
+}
+
+.lesson-head .doc-title {
+	line-height: 1.2;
+	margin-bottom: 0.6rem;
+}
+
+.lesson-meta {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.4rem;
+	margin-bottom: 0.6rem;
+}
+
+.lesson-meta .subject-chip,
+.meta-chip {
+	font-size: 0.78rem;
+	padding: 0.2rem 0.65rem;
+	border-radius: 999px;
+	white-space: nowrap;
+}
+
+.meta-chip {
+	background: var(--bubble-bg);
+	border: 1px solid var(--bubble-border);
+}
+
+.meta-link {
+	color: var(--accent);
+	text-decoration: none;
+}
+
+.plan-card {
+	background: var(--assistant-bubble-bg);
+	border: 1px solid var(--assistant-bubble-border);
+	border-radius: 14px;
+	padding: 0.9rem 1.1rem;
+	margin: 0 0 0.75rem;
+}
+
+.plan-card > :last-child {
+	margin-bottom: 0;
+}
+
+.plan-card p {
+	margin: 0.4rem 0;
+}
+
+.plan-card ul,
+.plan-card ol {
+	margin: 0.4rem 0;
+	padding-left: 1.2rem;
+}
+
+.plan-card li {
+	margin: 0.25rem 0;
+}
+
+.plan-card li::marker {
+	color: var(--accent);
+}
+
+.plan-card strong {
+	font-weight: 600;
+}
+
+.plan-heading {
+	display: flex;
+	align-items: center;
+	gap: 0.55rem;
+	font-size: 0.95rem;
+	font-weight: 650;
+	margin: 0 0 0.5rem;
+}
+
+.plan-num {
+	flex: 0 0 auto;
+	display: inline-grid;
+	place-items: center;
+	width: 1.6rem;
+	height: 1.6rem;
+	border-radius: 50%;
+	background: var(--accent);
+	color: #fff;
+	font-size: 0.78rem;
+	font-weight: 600;
+}
+
+.vocab {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.35rem;
+}
+
+.vocab span {
+	background: canvas;
+	border: 1px solid var(--assistant-bubble-border);
+	border-radius: 999px;
+	padding: 0.15rem 0.65rem;
+	font-size: 0.82rem;
+}
+
+.deck-card {
+	background: canvas;
+	border-style: dashed;
+}
+
+.deck-card .download-link {
+	margin-bottom: 0.4rem;
+}
+
 /* ---- Week calendar (TimetableService.renderWeekCalendarMarkdown) ----
    Rounded tiles with gaps instead of grid lines. Tile colours come from
    the server (SubjectCategory); everything else is here. */
