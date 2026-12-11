@@ -32,6 +32,8 @@ interface ChatMessage {
 	role: "user" | "assistant";
 	text: string;
 	viewer?: string | null;
+	/** ISO time the message was sent (Jen's) or finished (the assistant's). */
+	at: string;
 }
 
 type ConnectionStatus = "connected" | "offline";
@@ -42,6 +44,29 @@ const EMPTY_VIEWER =
 
 function renderMarkdown(markdown: string): string {
 	return marked.parse(markdown, { async: false }) as string;
+}
+
+const TIME = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit" });
+const DAY = new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric", month: "short" });
+const DAY_AND_YEAR = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric" });
+
+/** "Today 14:32", "Yesterday 09:10", "Mon 7 Dec 14:32", or "7 Dec 2025 14:32" in another year. */
+function messageTime(iso: string): string {
+	const date = new Date(iso);
+	const startOfToday = new Date();
+	startOfToday.setHours(0, 0, 0, 0);
+	const startOfDate = new Date(date);
+	startOfDate.setHours(0, 0, 0, 0);
+	const daysAgo = Math.round((startOfToday.getTime() - startOfDate.getTime()) / 86_400_000);
+	const day =
+		daysAgo === 0
+			? "Today"
+			: daysAgo === 1
+				? "Yesterday"
+				: date.getFullYear() === startOfToday.getFullYear()
+					? DAY.format(date)
+					: DAY_AND_YEAR.format(date);
+	return `${day} ${TIME.format(date)}`;
 }
 
 /** Groups chats like ChatGPT's sidebar: Today, Yesterday, Previous 7 days, Older. */
@@ -136,14 +161,19 @@ function App() {
 	async function sendMessage(message: string) {
 		if (!message || sending) return;
 		setSending(true);
-		setMessages((prev) => [...prev, { role: "user", text: message }, { role: "assistant", text: "" }]);
+		const now = new Date().toISOString();
+		setMessages((prev) => [
+			...prev,
+			{ role: "user", text: message, at: now },
+			{ role: "assistant", text: "", at: now },
+		]);
 		setStatus("Thinking it through…");
 
 		const appendToReply = (text: string) =>
 			setMessages((prev) => {
 				const next = [...prev];
 				const last = next[next.length - 1];
-				next[next.length - 1] = { ...last, text: last.text + text };
+				next[next.length - 1] = { ...last, text: last.text + text, at: new Date().toISOString() };
 				return next;
 			});
 
@@ -323,16 +353,20 @@ function App() {
 					<section className="pane pane-chat" aria-label="Chat">
 						<div className="chat-log" ref={chatLogRef}>
 							{messages.map((message, index) =>
-								message.role === "user" ? (
-									<div key={index} className="chat-bubble chat-bubble-user">
-										{message.text}
+								message.role === "user" || message.text ? (
+									<div key={index} className={`chat-message chat-message-${message.role}`}>
+										{message.role === "user" ? (
+											<div className="chat-bubble chat-bubble-user">{message.text}</div>
+										) : (
+											<div
+												className="chat-bubble chat-bubble-assistant"
+												dangerouslySetInnerHTML={{ __html: renderMarkdown(message.text) }}
+											/>
+										)}
+										<time className="chat-time" dateTime={message.at}>
+											{messageTime(message.at)}
+										</time>
 									</div>
-								) : message.text ? (
-									<div
-										key={index}
-										className="chat-assistant-text"
-										dangerouslySetInnerHTML={{ __html: renderMarkdown(message.text) }}
-									/>
 								) : null,
 							)}
 							{status && (

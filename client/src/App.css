@@ -5,6 +5,8 @@
 	--accent: #7c5cbf;
 	--bubble-bg: #f4f4f5;
 	--bubble-border: #d8d8dc;
+	--assistant-bubble-bg: #faf6fe;
+	--assistant-bubble-border: #e4d6f5;
 	--border: #ccc;
 	--sidebar-bg: #faf7fd;
 	--sidebar-active: #ece2f8;
@@ -17,6 +19,8 @@
 		--accent: #9b7bd4;
 		--bubble-bg: #2a2a2e;
 		--bubble-border: #46464b;
+		--assistant-bubble-bg: #241f2c;
+		--assistant-bubble-border: #3d3350;
 		--border: #444;
 		--sidebar-bg: #1e1b24;
 		--sidebar-active: #3b2a56;
@@ -245,29 +249,55 @@ body {
 	gap: 0.6rem;
 }
 
-.chat-bubble-user {
-	align-self: flex-end;
-	background: var(--bubble-bg);
-	border: 1px solid var(--bubble-border);
-	border-radius: 1rem;
-	padding: 0.5rem 0.9rem;
+/* Each message: a bubble with its time underneath. Jen's on the right,
+   the assistant's on the left with a light purple tint. */
+.chat-message {
+	display: flex;
+	flex-direction: column;
 	max-width: 85%;
-	white-space: pre-wrap;
 }
 
-.chat-assistant-text {
+.chat-message-user {
+	align-self: flex-end;
+	align-items: flex-end;
+}
+
+.chat-message-assistant {
 	align-self: flex-start;
+	align-items: flex-start;
+}
+
+.chat-bubble {
+	border-radius: 1rem;
+	padding: 0.5rem 0.9rem;
 	line-height: 1.5;
-	max-width: 90%;
 	overflow-wrap: anywhere;
 }
 
-.chat-assistant-text > :first-child {
+.chat-bubble-user {
+	background: var(--bubble-bg);
+	border: 1px solid var(--bubble-border);
+	white-space: pre-wrap;
+}
+
+.chat-bubble-assistant {
+	background: var(--assistant-bubble-bg);
+	border: 1px solid var(--assistant-bubble-border);
+	padding: 0.65rem 1rem;
+}
+
+.chat-bubble-assistant > :first-child {
 	margin-top: 0;
 }
 
-.chat-assistant-text > :last-child {
+.chat-bubble-assistant > :last-child {
 	margin-bottom: 0;
+}
+
+.chat-time {
+	font-size: 0.72rem;
+	opacity: 0.55;
+	margin: 0.2rem 0.5rem 0;
 }
 
 .chat-status {
@@ -487,9 +517,8 @@ body {
 		padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
 	}
 
-	.chat-assistant-text,
-	.chat-bubble-user {
-		max-width: 100%;
+	.chat-message {
+		max-width: 92%;
 	}
 
 	/* 16px stops iOS zooming in when the input is focused. */

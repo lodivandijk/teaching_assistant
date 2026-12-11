@@ -25,6 +25,7 @@ export interface TranscriptEntry {
 	role: "user" | "assistant";
 	text: string;
 	viewer: string | null;
+	at: string;
 }
 
 export async function listConversations(): Promise<ConversationSummary[]> {

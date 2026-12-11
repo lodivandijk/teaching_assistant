@@ -58,27 +58,39 @@ class ConversationStore {
 		jdbc.update("DELETE FROM conversation WHERE id = ?", id);
 	}
 
+	record StoredMessage(MessageParam message, Instant createdAt) {}
+
 	List<MessageParam> messages(UUID id) {
+		return storedMessages(id).stream().map(StoredMessage::message).toList();
+	}
+
+	List<StoredMessage> storedMessages(UUID id) {
 		return jdbc.query(
-				"SELECT message::text FROM conversation_message WHERE conversation_id = ? ORDER BY seq",
-				(rs, i) -> fromJson(rs.getString(1)),
+				"SELECT message::text, created_at FROM conversation_message WHERE conversation_id = ? ORDER BY seq",
+				(rs, i) -> new StoredMessage(fromJson(rs.getString(1)), rs.getTimestamp(2).toInstant()),
 				id);
 	}
 
-	/** Appends messages after the ones already stored and bumps the chat to the top of the list. */
+	/**
+	 * Appends messages after the ones already stored and bumps the chat to the
+	 * top of the list. The first message (Jen's) is stamped {@code sentAt}; the
+	 * rest are stamped now, when the reply finished.
+	 */
 	@Transactional
-	void append(UUID id, List<MessageParam> newMessages) {
+	void append(UUID id, List<MessageParam> newMessages, Instant sentAt) {
 		Integer next = jdbc.queryForObject(
 				"SELECT coalesce(max(seq) + 1, 0) FROM conversation_message WHERE conversation_id = ?",
 				Integer.class,
 				id);
 		int seq = next == null ? 0 : next;
-		for (MessageParam message : newMessages) {
+		Instant now = Instant.now();
+		for (int i = 0; i < newMessages.size(); i++) {
 			jdbc.update(
-					"INSERT INTO conversation_message (conversation_id, seq, message) VALUES (?, ?, ?::jsonb)",
+					"INSERT INTO conversation_message (conversation_id, seq, message, created_at) VALUES (?, ?, ?::jsonb, ?)",
 					id,
 					seq++,
-					toJson(message));
+					toJson(newMessages.get(i)),
+					java.sql.Timestamp.from(i == 0 ? sentAt : now));
 		}
 		jdbc.update("UPDATE conversation SET updated_at = now() WHERE id = ?", id);
 	}

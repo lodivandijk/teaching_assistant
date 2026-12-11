@@ -18,6 +18,7 @@ import com.anthropic.models.messages.ToolUnion;
 import com.anthropic.models.messages.ToolUseBlock;
 import com.anthropic.models.messages.ToolUseBlockParam;
 import com.anthropic.models.messages.WebSearchTool20250305;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -68,10 +69,11 @@ public class AgentChatService {
 	}
 
 	/** One entry of a saved chat as Jen sees it: her message, or the assistant's reply plus any viewer page. */
-	public record TranscriptEntry(String role, String text, String viewer) {}
+	public record TranscriptEntry(String role, String text, String viewer, Instant at) {}
 
 	/** Runs one turn of the conversation and saves it. @return the full reply text. */
 	public String sendMessage(UUID conversationId, String userMessage, TurnListener listener) {
+		Instant sentAt = Instant.now();
 		List<MessageParam> saved = conversationStore.messages(conversationId);
 		List<MessageParam> turn = new ArrayList<>();
 		turn.add(MessageParam.builder().role(MessageParam.Role.USER).content(userMessage).build());
@@ -79,7 +81,7 @@ public class AgentChatService {
 		List<String> replyParts = new ArrayList<>();
 		try {
 			String reply = runTurn(shortenOldViewerPages(saved), turn, replyParts, listener);
-			conversationStore.append(conversationId, turn);
+			conversationStore.append(conversationId, turn, sentAt);
 			return reply;
 		} catch (RuntimeException e) {
 			// Keep what completed (tools may already have changed data), and end on
@@ -88,7 +90,7 @@ public class AgentChatService {
 			if (turn.get(turn.size() - 1).role().equals(MessageParam.Role.USER)) {
 				turn.add(assistantText(note));
 			}
-			conversationStore.append(conversationId, turn);
+			conversationStore.append(conversationId, turn, sentAt);
 			throw e;
 		}
 	}
@@ -257,17 +259,27 @@ public class AgentChatService {
 		Map<String, String> toolNames = new HashMap<>();
 		StringBuilder replyText = null;
 		String replyViewer = null;
-		for (MessageParam message : conversationStore.messages(conversationId)) {
+		Instant replyAt = null;
+		for (ConversationStore.StoredMessage stored : conversationStore.storedMessages(conversationId)) {
+			MessageParam message = stored.message();
 			if (message.role().equals(MessageParam.Role.USER) && message.content().isString()) {
 				if (replyText != null) {
-					entries.add(new TranscriptEntry("assistant", replyText.toString(), replyViewer));
+					entries.add(new TranscriptEntry("assistant", replyText.toString(), replyViewer, replyAt));
 				}
-				entries.add(new TranscriptEntry("user", message.content().asString(), null));
+				entries.add(new TranscriptEntry("user", message.content().asString(), null, stored.createdAt()));
 				replyText = new StringBuilder();
 				replyViewer = null;
+				replyAt = stored.createdAt();
 				continue;
 			}
-			if (replyText == null || !message.content().isBlockParams()) {
+			if (replyText == null) {
+				continue;
+			}
+			replyAt = stored.createdAt();
+			if (message.content().isString()) {
+				if (message.role().equals(MessageParam.Role.ASSISTANT)) {
+					replyText.append(replyText.isEmpty() ? "" : "\n\n").append(message.content().asString());
+				}
 				continue;
 			}
 			if (message.role().equals(MessageParam.Role.ASSISTANT)) {
@@ -289,7 +301,7 @@ public class AgentChatService {
 			}
 		}
 		if (replyText != null) {
-			entries.add(new TranscriptEntry("assistant", replyText.toString(), replyViewer));
+			entries.add(new TranscriptEntry("assistant", replyText.toString(), replyViewer, replyAt));
 		}
 		return entries;
 	}
