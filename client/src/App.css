@@ -231,6 +231,7 @@ body {
 	flex: 1;
 	overflow: auto;
 	padding: 1rem;
+	font-size: 0.875rem; /* 14px, like Amp's chat text */
 }
 
 .pane-chat {
