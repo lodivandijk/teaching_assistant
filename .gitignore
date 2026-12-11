@@ -29,3 +29,6 @@ client/.vite/
 
 # Database backups (docker-compose backup service)
 backups/
+
+# Mac deploys: commit to roll back to (docs/mac-deployment.md)
+.previous-commit
